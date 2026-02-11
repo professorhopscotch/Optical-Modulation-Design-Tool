@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optical Modulator Tool</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="palette">
+      <div class="panel-header">Blocks</div>
+      <div class="palette-list" id="palette-list">
+        <!-- Filled by JS -->
+      </div>
+      <div class="panel-footer">
+        Drag blocks onto the canvas. Drag from port to port to connect. Click a port to toggle its spectrum.
+      </div>
+    </aside>
+
+    <main id="workspace">
+      <div id="toolbar">
+        <div class="title">Photonic Modulator Designer</div>
+        <div class="toolbar-actions">
+          <div class="zoom-controls">
+            <button id="zoom-out" type="button">-</button>
+            <span id="zoom-label">100%</span>
+            <button id="zoom-in" type="button">+</button>
+            <button id="zoom-reset" type="button">Reset Zoom</button>
+          </div>
+          <button id="bias-toggle" type="button">Bias: π</button>
+          <button id="save-diagram" type="button">Save</button>
+          <button id="save-as-diagram" type="button">Save As</button>
+          <button id="load-diagram" type="button">Load</button>
+          <button id="noise-toggle" type="button">Noise: On</button>
+          <span id="autosave-indicator" aria-live="polite"></span>
+          <input id="load-input" type="file" accept="application/json" style="display:none" />
+          <button id="clear-connections" type="button">Clear Connections</button>
+          <button id="reset" type="button">Reset Canvas</button>
+        </div>
+      </div>
+      <div id="canvas-container">
+        <div id="scene">
+          <svg id="connections" aria-hidden="true"></svg>
+          <div id="canvas"></div>
+        </div>
+        <div id="plots"></div>
+        <div id="plot-overlay" aria-hidden="true"></div>
+        <div id="selection-box" aria-hidden="true"></div>
+      </div>
+    </main>
+
+    <aside id="properties">
+      <div class="panel-header">Properties</div>
+      <div id="properties-content">
+        <div class="hint">Select a block to edit its parameters.</div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

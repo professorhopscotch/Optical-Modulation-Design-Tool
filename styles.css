@@ -1,0 +1,591 @@
+:root {
+  color-scheme: light;
+  --bg: #f5f2eb;
+  --panel: #fdfaf4;
+  --panel-border: #d5cfc4;
+  --ink: #2c2a25;
+  --muted: #6e675d;
+  --accent: #156d6a;
+  --accent-2: #b33f2a;
+  --accent-3: #2a4b8d;
+  --canvas: #faf7f0;
+  --grid: rgba(37, 33, 28, 0.08);
+  --grid-size: 36px;
+  --shadow: 0 10px 20px rgba(20, 18, 15, 0.15);
+  --radius: 12px;
+  --node-width: 170px;
+  --node-height: 96px;
+  --port-size: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Avenir Next", "Futura", "Gill Sans", "Trebuchet MS", sans-serif;
+  color: var(--ink);
+  background: radial-gradient(circle at top, #fff5e7 0%, #f5f2eb 45%, #efe9dd 100%);
+  height: 100vh;
+  overflow: hidden;
+}
+
+#app {
+  display: grid;
+  grid-template-columns: 240px 1fr 300px;
+  height: 100vh;
+}
+
+#palette,
+#properties {
+  background: var(--panel);
+  border-right: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#properties {
+  border-right: none;
+  border-left: 1px solid var(--panel-border);
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 18px 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.panel-footer {
+  padding: 14px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--panel-border);
+}
+
+.palette-list {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.palette-item {
+  padding: 12px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 6px 12px rgba(44, 40, 34, 0.08);
+  cursor: grab;
+  user-select: none;
+  font-size: 14px;
+}
+
+.palette-item:active {
+  cursor: grabbing;
+}
+
+#workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+#toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(4px);
+}
+
+#toolbar .title {
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.4px;
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.zoom-controls span {
+  font-size: 12px;
+  min-width: 48px;
+  text-align: center;
+  color: var(--muted);
+}
+
+button {
+  border: 1px solid var(--panel-border);
+  background: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+#autosave-indicator {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 0 8px;
+  min-width: 80px;
+  text-align: right;
+}
+
+#canvas-container {
+  position: relative;
+  flex: 1;
+  background: var(--canvas);
+  overflow: hidden;
+  touch-action: none;
+}
+
+#canvas-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  pointer-events: none;
+}
+
+#scene {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+#canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.node,
+.port,
+.plot-window {
+  pointer-events: auto;
+}
+
+#connections {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+#plots {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+#plot-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(10, 10, 10, 0.35);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 5;
+}
+
+#plot-overlay.active {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+#selection-box {
+  position: absolute;
+  border: 1px dashed rgba(21, 109, 106, 0.9);
+  background: rgba(21, 109, 106, 0.12);
+  border-radius: 6px;
+  display: none;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.node {
+  position: absolute;
+  width: var(--node-width);
+  min-height: var(--node-height);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(40, 36, 30, 0.12);
+  padding: 12px 14px 16px;
+  user-select: none;
+}
+
+.node.selected {
+  outline: 2px solid var(--accent);
+}
+
+.node-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--ink);
+}
+
+.node-body {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+.port {
+  width: var(--port-size);
+  height: var(--port-size);
+  border-radius: 50%;
+  position: absolute;
+  border: 2px solid #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.port.optical {
+  background: var(--accent);
+}
+
+.port.rf {
+  background: var(--accent-2);
+}
+
+.port-label {
+  position: absolute;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#canvas-container.panning {
+  cursor: grabbing;
+}
+
+.connection-path {
+  fill: none;
+  stroke: #333;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.connection-path.optical {
+  stroke: var(--accent-3);
+}
+
+.connection-path.rf {
+  stroke: var(--accent-2);
+  stroke-dasharray: 6 4;
+}
+
+.connection-path.selected {
+  stroke-width: 5px;
+  filter: drop-shadow(0 0 6px rgba(21, 109, 106, 0.55));
+  stroke: #0f8f89;
+}
+
+.connection-hit:hover + .connection-path {
+  stroke-width: 4px;
+  stroke: #0f8f89;
+  filter: drop-shadow(0 0 4px rgba(21, 109, 106, 0.35));
+}
+
+
+.connection-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14px;
+  stroke-linecap: round;
+  pointer-events: stroke;
+}
+
+.plot-window {
+  position: absolute;
+  width: 240px;
+  background: #111;
+  color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  z-index: 3;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.plot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: grab;
+}
+
+.plot-header .plot-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plot-header .plot-close,
+.plot-header .plot-expand {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.plot-header .plot-close:hover,
+.plot-header .plot-expand:hover {
+  color: #f6ad55;
+}
+
+.plot-body {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.plot-body canvas {
+  width: 100%;
+  flex: 1;
+  min-height: 120px;
+  display: block;
+  background: #0c0c0c;
+  border-radius: 8px;
+}
+
+.plot-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plot-controls select {
+  flex: 1;
+  background: #1c1c1c;
+  border: 1px solid #333;
+  color: #fff;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 4px;
+}
+
+.plot-toggles {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+  color: #ddd;
+}
+
+.plot-toggles label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plot-toggles input {
+  accent-color: #4fd1c5;
+}
+
+.plot-resize {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  border-right: 2px solid rgba(255, 255, 255, 0.4);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.4);
+}
+
+.plot-window.expanded {
+  position: relative;
+  width: min(720px, 90vw);
+  height: min(520px, 80vh);
+}
+
+.plot-window.expanded .plot-header {
+  cursor: default;
+}
+
+.plot-window.expanded .plot-body {
+  gap: 10px;
+}
+
+.plot-sweep {
+  display: none;
+  background: #141414;
+  border-radius: 8px;
+  padding: 8px;
+  gap: 6px;
+  flex-direction: column;
+}
+
+.plot-window.expanded .plot-sweep {
+  display: flex;
+}
+
+.plot-sweep .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.plot-sweep label {
+  font-size: 10px;
+  color: #cfcfcf;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.plot-sweep input,
+.plot-sweep select {
+  width: 100%;
+  background: #1c1c1c;
+  border: 1px solid #333;
+  color: #fff;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 4px;
+}
+
+.plot-sweep button {
+  align-self: flex-start;
+  padding: 6px 10px;
+  font-size: 11px;
+  background: #222;
+  color: #fff;
+  border: 1px solid #333;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.plot-sweep button:hover {
+  border-color: #4fd1c5;
+}
+
+.plot-sweep canvas {
+  width: 100%;
+  height: 140px;
+  background: #0c0c0c;
+  border-radius: 6px;
+}
+
+.hint {
+  padding: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.property-group {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.property-group label {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 6px;
+}
+
+.property-group input,
+.property-group select {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: #fff;
+}
+
+.property-group input[type="range"] {
+  padding: 0;
+  margin-top: 6px;
+  accent-color: var(--accent);
+}
+
+.slider-range {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.property-group .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 1100px) {
+  #app {
+    grid-template-columns: 200px 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  #properties {
+    display: none;
+  }
+}
+#properties-content {
+  overflow-y: auto;
+  flex: 1;
+}
+.connection-group:hover .connection-path {
+  stroke-width: 4px;
+  stroke: #0f8f89;
+  filter: drop-shadow(0 0 4px rgba(21, 109, 106, 0.35));
+}
