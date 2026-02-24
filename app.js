@@ -8,6 +8,10 @@ const plotOverlay = document.getElementById("plot-overlay");
 const selectionBox = document.getElementById("selection-box");
 const propertiesContent = document.getElementById("properties-content");
 
+if (connectionsSvg) {
+  connectionsSvg.setAttribute("overflow", "visible");
+}
+
 let nodes = [];
 let connections = [];
 let selectedNodeIds = new Set();
@@ -29,15 +33,20 @@ let lastManualSaveAt = 0;
 let lastManualSaveName = "photonic-diagram.json";
 let autosaveTimerDisplay = null;
 
-const AUTOSAVE_KEY = "photonic-diagram-autosave-v1";
+const AUTOSAVE_KEY = "photonic-diagram-autosave-v3";
 const MANUAL_SAVE_META_KEY = "photonic-diagram-manual-meta-v1";
+const AUTOSAVE_CLEANUP_MARKER_KEY = "photonic-diagram-autosave-cleanup-v3";
+const LEGACY_AUTOSAVE_KEYS = ["photonic-diagram-autosave-v1", "photonic-diagram-autosave-v2", "photonic-diagram-autosave-v3"];
 const touchPointers = new Map();
 let touchPanState = null;
 let touchPinchState = null;
+let gestureState = null;
 
 const DEFAULT_HARMONIC_ORDER = 3;
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 2.5;
+const NODE_WIDTH_PX = 170;
+const NODE_HEIGHT_PX = 96;
 const SLIDER_TARGET_STEPS = 200;
 const MIN_SLIDER_STEP = 1e-4;
 const DEFAULT_RIN_DB = -150;
@@ -55,6 +64,8 @@ const NODE_DEFS = {
       frequency: 0,
       amplitude: 1,
       phase: 0,
+      rinDb: DEFAULT_RIN_DB,
+      linewidth: DEFAULT_LINEWIDTH,
     },
   },
   directionalCoupler: {
@@ -67,6 +78,20 @@ const NODE_DEFS = {
     ],
     defaults: {
       coupling: 0.5,
+    },
+  },
+  opticalFilter: {
+    label: "Optical Filter",
+    ports: [
+      { name: "optIn", label: "Opt In", kind: "optical", direction: "in", x: 0, y: 50 },
+      { name: "optOut", label: "Opt Out", kind: "optical", direction: "out", x: 100, y: 50 },
+    ],
+    defaults: {
+      centerFrequency: 0,
+      bandwidth: 2,
+      stopAttenDb: 40,
+      phaseShift: 0,
+      groupDelay: 0,
     },
   },
   phaseShifter: {
@@ -148,6 +173,10 @@ const NODE_DEFS = {
     ],
     defaults: {
       gain: 1,
+      responsivity: 1,
+      darkCurrent: 0,
+      loadResistance: 50,
+      temperature: 300,
     },
   },
   balancedPd: {
@@ -159,6 +188,10 @@ const NODE_DEFS = {
     ],
     defaults: {
       gain: 1,
+      responsivity: 1,
+      darkCurrent: 0,
+      loadResistance: 50,
+      temperature: 300,
     },
   },
   coherentRx: {
@@ -171,6 +204,10 @@ const NODE_DEFS = {
     ],
     defaults: {
       gain: 1,
+      responsivity: 1,
+      darkCurrent: 0,
+      loadResistance: 50,
+      temperature: 300,
     },
   },
   dpmzm: {
@@ -199,9 +236,18 @@ const PROPERTIES = {
     { key: "frequency", label: "Optical Frequency", type: "number", step: "0.1", range: { min: -5, max: 5 } },
     { key: "amplitude", label: "Amplitude", type: "number", step: "0.05", range: { min: 0, max: 2 } },
     { key: "phase", label: "Phase (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
+    { key: "rinDb", label: "RIN (dB/Hz)", type: "number", step: "1", range: { min: -180, max: -110 } },
+    { key: "linewidth", label: "Linewidth", type: "number", step: "0.05", range: { min: 0, max: 5 } },
   ],
   directionalCoupler: [
     { key: "coupling", label: "Power Coupling", type: "number", step: "0.02", min: 0, max: 1, range: { min: 0, max: 1 } },
+  ],
+  opticalFilter: [
+    { key: "centerFrequency", label: "Center Frequency", type: "number", step: "0.1", range: { min: -5, max: 5 } },
+    { key: "bandwidth", label: "Bandwidth", type: "number", step: "0.1", range: { min: 0.1, max: 10 } },
+    { key: "stopAttenDb", label: "Stop Atten (dB)", type: "number", step: "1", range: { min: 0, max: 100 } },
+    { key: "phaseShift", label: "Phase Shift (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
+    { key: "groupDelay", label: "Group Delay", type: "number", step: "0.05", range: { min: -5, max: 5 } },
   ],
   phaseShifter: [
     { key: "bias", labelPi: "Bias (π rad)", labelRad: "Bias (rad)", unit: "pi", type: "number", step: "0.05", range: { min: -2, max: 2 } },
@@ -250,12 +296,24 @@ const PROPERTIES = {
   ],
   photodetector: [
     { key: "gain", label: "Gain", type: "number", step: "0.1", range: { min: 0, max: 5 } },
+    { key: "responsivity", label: "Responsivity (A/W)", type: "number", step: "0.05", range: { min: 0.1, max: 2 } },
+    { key: "darkCurrent", label: "Dark Current (A)", type: "number", step: "0.0001", range: { min: 0, max: 0.01 } },
+    { key: "loadResistance", label: "Load (Ohm)", type: "number", step: "1", range: { min: 1, max: 1000 } },
+    { key: "temperature", label: "Temperature (K)", type: "number", step: "1", range: { min: 200, max: 400 } },
   ],
   balancedPd: [
     { key: "gain", label: "Gain", type: "number", step: "0.1", range: { min: 0, max: 5 } },
+    { key: "responsivity", label: "Responsivity (A/W)", type: "number", step: "0.05", range: { min: 0.1, max: 2 } },
+    { key: "darkCurrent", label: "Dark Current (A)", type: "number", step: "0.0001", range: { min: 0, max: 0.01 } },
+    { key: "loadResistance", label: "Load (Ohm)", type: "number", step: "1", range: { min: 1, max: 1000 } },
+    { key: "temperature", label: "Temperature (K)", type: "number", step: "1", range: { min: 200, max: 400 } },
   ],
   coherentRx: [
     { key: "gain", label: "Gain", type: "number", step: "0.1", range: { min: 0, max: 5 } },
+    { key: "responsivity", label: "Responsivity (A/W)", type: "number", step: "0.05", range: { min: 0.1, max: 2 } },
+    { key: "darkCurrent", label: "Dark Current (A)", type: "number", step: "0.0001", range: { min: 0, max: 0.01 } },
+    { key: "loadResistance", label: "Load (Ohm)", type: "number", step: "1", range: { min: 1, max: 1000 } },
+    { key: "temperature", label: "Temperature (K)", type: "number", step: "1", range: { min: 200, max: 400 } },
   ],
   dpmzm: [
     { key: "parentSplit", label: "Parent Split (Out A)", type: "number", step: "0.01", min: 0, max: 1, range: { min: 0, max: 1 } },
@@ -276,6 +334,7 @@ const PROPERTIES = {
 const PALETTE_ORDER = [
   "opticalSource",
   "directionalCoupler",
+  "opticalFilter",
   "phaseShifter",
   "mzm",
   "balancedMzm",
@@ -301,6 +360,32 @@ function initPalette() {
   });
 }
 
+function getPreferredPlotPortId(node) {
+  const def = NODE_DEFS[node.type];
+  if (!def || !Array.isArray(def.ports)) {
+    return null;
+  }
+
+  const priorities = [
+    (portDef) => portDef.direction === "out" && portDef.kind === "optical",
+    (portDef) => portDef.direction === "out" && portDef.kind === "rf",
+    (portDef) => portDef.direction === "in" && portDef.kind === "optical",
+    (portDef) => portDef.direction === "in" && portDef.kind === "rf",
+  ];
+
+  for (const matcher of priorities) {
+    const match = def.ports.find(matcher);
+    if (!match) {
+      continue;
+    }
+    const portId = `${node.id}:${match.name}`;
+    if (portIndex.has(portId)) {
+      return portId;
+    }
+  }
+  return null;
+}
+
 function createNode(type, x, y, options = {}) {
   const def = NODE_DEFS[type];
   const id = options.id || `node-${nodeIdCounter++}`;
@@ -314,7 +399,7 @@ function createNode(type, x, y, options = {}) {
   };
   nodes.push(node);
 
-  const idMatch = /node-(\\d+)/.exec(id);
+  const idMatch = /node-(\d+)/.exec(id);
   if (idMatch) {
     const numericId = Number(idMatch[1]);
     if (Number.isFinite(numericId)) {
@@ -352,6 +437,17 @@ function createNode(type, x, y, options = {}) {
       }
     }
     startNodeDrag(event, node, nodeEl);
+  });
+
+  nodeEl.addEventListener("dblclick", (event) => {
+    if (event.target.closest(".port")) {
+      return;
+    }
+    event.stopPropagation();
+    const preferredPortId = getPreferredPlotPortId(node);
+    if (preferredPortId) {
+      togglePlot(preferredPortId);
+    }
   });
 
   canvas.appendChild(nodeEl);
@@ -559,10 +655,23 @@ function renderNodeBody(node) {
   const lines = [];
   switch (node.type) {
     case "opticalSource":
-      lines.push(`f=${node.params.frequency}`, `A=${node.params.amplitude}`, `ϕ=${node.params.phase}°`);
+      lines.push(
+        `f=${node.params.frequency}`,
+        `A=${node.params.amplitude}`,
+        `ϕ=${node.params.phase}°`,
+        `RIN=${node.params.rinDb} dB/Hz`,
+        `LW=${node.params.linewidth}`
+      );
       break;
     case "directionalCoupler":
       lines.push(`k=${node.params.coupling}`);
+      break;
+    case "opticalFilter":
+      lines.push(
+        `f0=${node.params.centerFrequency}`,
+        `BW=${node.params.bandwidth}`,
+        `Attn=${node.params.stopAttenDb} dB`
+      );
       break;
     case "phaseShifter":
       lines.push(formatPi(node.params.bias), `N=${node.params.harmonicOrder}`);
@@ -589,13 +698,13 @@ function renderNodeBody(node) {
       lines.push(`k=${node.params.splitRatio}`, `Δϕ=${node.params.phaseShift}°`);
       break;
     case "photodetector":
-      lines.push(`gain=${node.params.gain}`);
+      lines.push(`gain=${node.params.gain}`, `R=${node.params.responsivity} A/W`);
       break;
     case "balancedPd":
-      lines.push(`gain=${node.params.gain}`);
+      lines.push(`gain=${node.params.gain}`, `R=${node.params.responsivity} A/W`);
       break;
     case "coherentRx":
-      lines.push(`gain=${node.params.gain}`);
+      lines.push(`gain=${node.params.gain}`, `R=${node.params.responsivity} A/W`);
       break;
     default:
       break;
@@ -864,7 +973,7 @@ function updateConnections() {
 }
 
 function updatePath(path, fromPoint, toPoint) {
-  const dx = Math.max(40, Math.abs(toPoint.x - fromPoint.x) * 0.5);
+  const dx = clamp(Math.abs(toPoint.x - fromPoint.x) * 0.5, 40, 220);
   const dy = 0;
   const c1x = fromPoint.x + dx;
   const c1y = fromPoint.y + dy;
@@ -912,6 +1021,7 @@ function togglePlot(portId) {
     const plot = plots.get(portId);
     plot.el.remove();
     plots.delete(portId);
+    updateOverlayState();
     return;
   }
 
@@ -924,7 +1034,10 @@ function togglePlot(portId) {
   plotHeader.className = "plot-header";
   plotHeader.innerHTML = `
     <span>${port.kind.toUpperCase()} Spectrum @ ${port.label}</span>
-    <button class="plot-close" type="button" aria-label="Close plot">×</button>
+    <div class="plot-actions">
+      <button class="plot-expand" type="button" aria-label="Expand plot">Expand</button>
+      <button class="plot-close" type="button" aria-label="Close plot">×</button>
+    </div>
   `;
 
   const plotBody = document.createElement("div");
@@ -943,6 +1056,7 @@ function togglePlot(portId) {
     { value: "both", label: "Real + Imag" },
     { value: "intensity", label: "Intensity" },
     { value: "intensityDb", label: "Intensity (dB)" },
+    { value: "time", label: "Time" },
   ].forEach((option) => {
     const opt = document.createElement("option");
     opt.value = option.value;
@@ -950,6 +1064,20 @@ function togglePlot(portId) {
     select.appendChild(opt);
   });
   controls.appendChild(select);
+
+  const noiseSelect = document.createElement("select");
+  [
+    { value: "off", label: "Noise: Off" },
+    { value: "total", label: "Noise: Total" },
+    { value: "stack", label: "Noise: Stack" },
+  ].forEach((option) => {
+    const opt = document.createElement("option");
+    opt.value = option.value;
+    opt.textContent = option.label;
+    noiseSelect.appendChild(opt);
+  });
+  noiseSelect.disabled = port.kind !== "rf" || !noiseEnabled;
+  controls.appendChild(noiseSelect);
 
   const toggles = document.createElement("div");
   toggles.className = "plot-toggles";
@@ -991,19 +1119,40 @@ function togglePlot(portId) {
     kind: port.kind,
     showGrid: false,
     showAxes: true,
+    noiseMode: "off",
+    expanded: false,
+    portId,
+    noiseSelect,
   };
 
   const closeButton = plotHeader.querySelector(".plot-close");
+  const expandButton = plotHeader.querySelector(".plot-expand");
   if (closeButton) {
     closeButton.addEventListener("click", (event) => {
       event.stopPropagation();
       plot.el.remove();
       plots.delete(portId);
+      updateOverlayState();
+    });
+  }
+  if (expandButton) {
+    expandButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      togglePlotExpanded(plot);
     });
   }
 
   select.addEventListener("change", () => {
     plot.mode = select.value;
+    recomputeAndRedraw();
+  });
+
+  noiseSelect.addEventListener("change", () => {
+    plot.noiseMode = noiseSelect.value;
+    if (plot.noiseMode !== "off" && !["intensity", "intensityDb"].includes(plot.mode)) {
+      plot.mode = "intensityDb";
+      select.value = "intensityDb";
+    }
     recomputeAndRedraw();
   });
 
@@ -1017,7 +1166,20 @@ function togglePlot(portId) {
     recomputeAndRedraw();
   });
 
+
   plots.set(portId, plot);
+  if (port.kind === "rf") {
+    const node = nodes.find((n) => n.id === port.nodeId);
+    if (node && ["photodetector", "balancedPd", "coherentRx"].includes(node.type)) {
+      plot.noiseMode = "total";
+      noiseSelect.value = "total";
+      if (!["intensity", "intensityDb"].includes(plot.mode)) {
+        plot.mode = "intensityDb";
+        select.value = "intensityDb";
+      }
+    }
+  }
+  updateExpandButtonLabel(plot);
   positionPlot(portId);
   makePlotDraggable(plotEl, plotHeader);
   attachPlotResize(plotEl, plot);
@@ -1039,6 +1201,7 @@ function positionPlot(portId) {
 function updatePlotsPosition() {
   plots.forEach((plot, portId) => {
     if (plot.el.dataset.dragged === "true") return;
+    if (plot.expanded) return;
     positionPlot(portId);
   });
 }
@@ -1109,7 +1272,10 @@ function rectOverlapsAny(rect, rects) {
 
 function makePlotDraggable(plotEl, handle) {
   handle.addEventListener("pointerdown", (event) => {
-    if (event.target.closest(".plot-close")) {
+    if (plotEl.classList.contains("expanded")) {
+      return;
+    }
+    if (event.target.closest(".plot-actions")) {
       return;
     }
     bringPlotToFront(plotEl);
@@ -1188,6 +1354,26 @@ function resizePlotCanvas(plot) {
   plot.canvas.width = Math.max(10, Math.round(rect.width));
   plot.canvas.height = Math.max(10, Math.round(rect.height));
 }
+function getToneAmplitude(signal, freq, mode) {
+  if (!Number.isFinite(freq)) return 0;
+  const key = Number(freq.toFixed(6));
+  const tone = signal.get(key);
+  if (!tone) return 0;
+  const magnitude = Math.hypot(tone.re, tone.im);
+  if (mode === "intensity") {
+    return magnitude * magnitude;
+  }
+  if (mode === "intensityDb") {
+    return 10 * Math.log10(magnitude * magnitude + 1e-12);
+  }
+  if (mode === "imag") {
+    return tone.im;
+  }
+  if (mode === "real") {
+    return tone.re;
+  }
+  return magnitude;
+}
 
 function bringPlotToFront(plotEl) {
   const current = Number(plotEl.style.zIndex || plotEl.dataset.zIndex || 3);
@@ -1201,6 +1387,84 @@ function bringPlotToFront(plotEl) {
   const next = maxZ + 1;
   plotEl.style.zIndex = next;
   plotEl.dataset.zIndex = String(next);
+}
+
+function updateOverlayState() {
+  const anyExpanded = Array.from(plots.values()).some((plot) => plot.expanded);
+  if (anyExpanded) {
+    plotOverlay.classList.add("active");
+  } else {
+    plotOverlay.classList.remove("active");
+  }
+}
+
+function togglePlotExpanded(plot) {
+  if (plot.expanded) {
+    collapsePlot(plot);
+  } else {
+    expandPlot(plot);
+  }
+}
+
+function updateExpandButtonLabel(plot) {
+  const button = plot.el.querySelector(".plot-expand");
+  if (button) {
+    button.textContent = plot.expanded ? "Collapse" : "Expand";
+  }
+}
+
+function expandPlot(plot) {
+  if (plot.expanded) return;
+  plot.preExpand = {
+    parent: plot.el.parentElement,
+    nextSibling: plot.el.nextSibling,
+    left: plot.el.style.left,
+    top: plot.el.style.top,
+    width: plot.el.style.width,
+    height: plot.el.style.height,
+    zIndex: plot.el.style.zIndex,
+    dragged: plot.el.dataset.dragged,
+  };
+  plot.expanded = true;
+  plot.el.classList.add("expanded");
+  plot.el.dataset.dragged = "true";
+  plotOverlay.appendChild(plot.el);
+  plot.el.style.left = "0px";
+  plot.el.style.top = "0px";
+  const containerRect = canvasContainer.getBoundingClientRect();
+  const targetWidth = Math.min(820, containerRect.width * 0.92);
+  const targetHeight = Math.min(640, containerRect.height * 0.85);
+  plot.el.style.width = `${targetWidth}px`;
+  plot.el.style.height = `${targetHeight}px`;
+  plot.el.style.zIndex = "6";
+  updateOverlayState();
+  updateExpandButtonLabel(plot);
+  resizePlotCanvas(plot);
+  recomputeAndRedraw();
+}
+
+function collapsePlot(plot) {
+  if (!plot.expanded) return;
+  const state = plot.preExpand || {};
+  const parent = state.parent || plotsLayer;
+  parent.insertBefore(plot.el, state.nextSibling || null);
+  plot.el.classList.remove("expanded");
+  plot.expanded = false;
+  plot.el.style.left = state.left || plot.el.style.left;
+  plot.el.style.top = state.top || plot.el.style.top;
+  plot.el.style.width = state.width || "";
+  plot.el.style.height = state.height || "";
+  plot.el.style.zIndex = state.zIndex || plot.el.style.zIndex;
+  if (state.dragged) {
+    plot.el.dataset.dragged = state.dragged;
+  } else {
+    delete plot.el.dataset.dragged;
+  }
+  updateOverlayState();
+  updateExpandButtonLabel(plot);
+  resizePlotCanvas(plot);
+  updatePlotsPosition();
+  recomputeAndRedraw();
 }
 
 function recomputeAndRedraw() {
@@ -1246,7 +1510,7 @@ function computeSignals() {
           const outId = `${node.id}:optOut`;
           const amp = node.params.amplitude;
           const phase = degToRad(node.params.phase);
-          const tone = complex(amp * Math.cos(phase), amp * Math.sin(phase));
+          const tone = createOpticalSourceTone(node, amp, phase);
           const signal = new Map([[node.params.frequency, tone]]);
           newOptOut.set(outId, signal);
           break;
@@ -1262,6 +1526,12 @@ function computeSignals() {
           const outB = mergeSignals(scaleSignal(inA, k, j), scaleSignal(inB, t));
           newOptOut.set(`${node.id}:outA`, outA);
           newOptOut.set(`${node.id}:outB`, outB);
+          break;
+        }
+        case "opticalFilter": {
+          const optInSignal = optIn.get(`${node.id}:optIn`);
+          const output = applyOpticalFilter(optInSignal, node.params);
+          newOptOut.set(`${node.id}:optOut`, output);
           break;
         }
         case "phaseShifter": {
@@ -1349,7 +1619,8 @@ function computeSignals() {
         case "photodetector": {
           const optInSignal = optIn.get(`${node.id}:optIn`);
           const gain = node.params.gain ?? 1;
-          const out = photodetectSpectrum(optInSignal, gain);
+          const responsivity = node.params.responsivity ?? 1;
+          const out = photodetectSpectrum(optInSignal, gain * responsivity);
           newRfOut.set(`${node.id}:rfOut`, out);
           break;
         }
@@ -1357,9 +1628,10 @@ function computeSignals() {
           const inA = optIn.get(`${node.id}:optInA`);
           const inB = optIn.get(`${node.id}:optInB`);
           const gain = node.params.gain ?? 1;
+          const responsivity = node.params.responsivity ?? 1;
           const out = differenceSpectra(
-            photodetectSpectrum(inA, gain),
-            photodetectSpectrum(inB, gain)
+            photodetectSpectrum(inA, gain * responsivity),
+            photodetectSpectrum(inB, gain * responsivity)
           );
           newRfOut.set(`${node.id}:rfOut`, out);
           break;
@@ -1368,7 +1640,8 @@ function computeSignals() {
           const sig = optIn.get(`${node.id}:optIn`);
           const lo = optIn.get(`${node.id}:loIn`);
           const gain = node.params.gain ?? 1;
-          const { iOut, qOut } = coherentDetect(sig, lo, gain);
+          const responsivity = node.params.responsivity ?? 1;
+          const { iOut, qOut } = coherentDetect(sig, lo, gain * responsivity);
           newRfOut.set(`${node.id}:rfOutI`, iOut);
           newRfOut.set(`${node.id}:rfOutQ`, qOut);
           break;
@@ -1443,7 +1716,7 @@ function phaseModulate(signal, rfSignal, params) {
       );
       const totalFactor = complexScale(factor, jn);
       const outFreq = freq + n * rf.frequency;
-      const contrib = complexMul(amp, totalFactor);
+      const contrib = scaleTone(amp, totalFactor);
       addTone(output, outFreq, contrib);
     }
   });
@@ -1476,12 +1749,34 @@ function mzmModulate(signal, rfSignal, params) {
       );
       const totalFactor = complexScale(factor, 0.5 * jn);
       const outFreq = freq + n * rf.frequency;
-      const contrib = complexMul(amp, totalFactor);
+      const contrib = scaleTone(amp, totalFactor);
       addTone(output, outFreq, contrib);
     }
   });
 
   return output;
+}
+
+function applyOpticalFilter(signal, params) {
+  if (!signal || signal.size === 0) return new Map();
+  const center = Number(params.centerFrequency) || 0;
+  const bandwidth = Math.max(1e-6, Number(params.bandwidth) || 0);
+  const halfBand = bandwidth / 2;
+  const stopAttenDb = Math.max(0, Number(params.stopAttenDb) || 0);
+  const stopAmp = Math.pow(10, -stopAttenDb / 20);
+  const phaseShift = degToRad(Number(params.phaseShift) || 0);
+  const groupDelay = Number(params.groupDelay) || 0;
+
+  const result = new Map();
+  signal.forEach((tone, freq) => {
+    const df = freq - center;
+    const inBand = Math.abs(df) <= halfBand;
+    const ampScale = inBand ? 1 : stopAmp;
+    const phase = phaseShift + 2 * Math.PI * df * groupDelay;
+    const factor = complexScale(complexExp(phase), ampScale);
+    result.set(freq, scaleTone(tone, factor));
+  });
+  return result;
 }
 
 function computeModulationIndex(rf, params) {
@@ -1500,7 +1795,7 @@ function mergeSignals(base, addition) {
   const result = new Map();
   if (base) {
     base.forEach((value, key) => {
-      result.set(key, { re: value.re, im: value.im });
+      result.set(key, cloneTone(value));
     });
   }
   if (addition) {
@@ -1514,12 +1809,10 @@ function mergeSignals(base, addition) {
 function scaleSignal(signal, scale, scaleComplex) {
   if (!signal) return new Map();
   const result = new Map();
+  const base = complex(scale, 0);
+  const factor = scaleComplex ? complexMul(base, scaleComplex) : base;
   signal.forEach((value, key) => {
-    let factor = complex(scale, 0);
-    if (scaleComplex) {
-      factor = complexMul(factor, scaleComplex);
-    }
-    result.set(key, complexMul(value, factor));
+    result.set(key, scaleTone(value, factor));
   });
   return result;
 }
@@ -1593,13 +1886,164 @@ function coherentDetect(sig, lo, gain = 1) {
   return { iOut, qOut };
 }
 
+function computeNoiseForPort(portId, opticalSignals) {
+  const port = portIndex.get(portId);
+  if (!port) return null;
+  const node = nodes.find((n) => n.id === port.nodeId);
+  if (!node) return null;
+
+  if (node.type === "photodetector" && port.name === "rfOut") {
+    const optSignal = opticalSignals.get(`${node.id}:optIn`) || new Map();
+    return computePdNoise(optSignal, node.params, 1);
+  }
+  if (node.type === "balancedPd" && port.name === "rfOut") {
+    const inA = opticalSignals.get(`${node.id}:optInA`) || new Map();
+    const inB = opticalSignals.get(`${node.id}:optInB`) || new Map();
+    return computeBalancedNoise(inA, inB, node.params, 2);
+  }
+  if (node.type === "coherentRx") {
+    const sig = opticalSignals.get(`${node.id}:optIn`) || new Map();
+    const lo = opticalSignals.get(`${node.id}:loIn`) || new Map();
+    const { iNoise, qNoise } = computeCoherentNoise(sig, lo, node.params);
+    if (port.name === "rfOutI") return iNoise;
+    if (port.name === "rfOutQ") return qNoise;
+  }
+  return null;
+}
+
+function computePdNoise(optSignal, params, pdCount = 1) {
+  const powerBySource = computePowerBySource(optSignal);
+  const totalPower = computeTotalPower(powerBySource);
+  const responsivity = Math.max(0, Number(params.responsivity) || 0);
+  const gain = Number(params.gain) || 1;
+  const darkCurrent = Math.max(0, Number(params.darkCurrent) || 0);
+  const load = Math.max(1e-6, Number(params.loadResistance) || 50);
+  const temperature = Math.max(1, Number(params.temperature) || 300);
+
+  let rinVariance = 0;
+  powerBySource.forEach((entry) => {
+    const rin = Number.isFinite(entry.rinLin) ? entry.rinLin : Math.pow(10, DEFAULT_RIN_DB / 10);
+    rinVariance += rin * entry.power * entry.power;
+  });
+
+  const scale = gain * responsivity;
+  const rinOut = scale * scale * rinVariance;
+  const shotOut = gain * gain * (2 * ELEMENTARY_CHARGE * responsivity * totalPower);
+  const darkOut = gain * gain * (2 * ELEMENTARY_CHARGE * darkCurrent * pdCount);
+  const thermalOut = gain * gain * (4 * BOLTZMANN * temperature / load) * pdCount;
+
+  const totalVariance = rinOut + shotOut + darkOut + thermalOut;
+  return {
+    totalVariance,
+    contributions: {
+      rin: rinOut,
+      shot: shotOut,
+      dark: darkOut,
+      thermal: thermalOut,
+    },
+  };
+}
+
+function computeBalancedNoise(optSignalA, optSignalB, params, pdCount = 2) {
+  const powerA = computePowerBySource(optSignalA);
+  const powerB = computePowerBySource(optSignalB);
+  const responsivity = Math.max(0, Number(params.responsivity) || 0);
+  const gain = Number(params.gain) || 1;
+  const darkCurrent = Math.max(0, Number(params.darkCurrent) || 0);
+  const load = Math.max(1e-6, Number(params.loadResistance) || 50);
+  const temperature = Math.max(1, Number(params.temperature) || 300);
+
+  const totalPowerA = computeTotalPower(powerA);
+  const totalPowerB = computeTotalPower(powerB);
+
+  const sources = new Set([...powerA.keys(), ...powerB.keys()]);
+  let rinVariance = 0;
+  sources.forEach((id) => {
+    const entryA = powerA.get(id);
+    const entryB = powerB.get(id);
+    const powerDiff = (entryA ? entryA.power : 0) - (entryB ? entryB.power : 0);
+    const rin = Number.isFinite(entryA && entryA.rinLin)
+      ? entryA.rinLin
+      : Number.isFinite(entryB && entryB.rinLin)
+      ? entryB.rinLin
+      : Math.pow(10, DEFAULT_RIN_DB / 10);
+    rinVariance += rin * powerDiff * powerDiff;
+  });
+
+  const scale = gain * responsivity;
+  const rinOut = scale * scale * rinVariance;
+  const shotOut = gain * gain * (2 * ELEMENTARY_CHARGE * responsivity * (totalPowerA + totalPowerB));
+  const darkOut = gain * gain * (2 * ELEMENTARY_CHARGE * darkCurrent * pdCount);
+  const thermalOut = gain * gain * (4 * BOLTZMANN * temperature / load) * pdCount;
+  const totalVariance = rinOut + shotOut + darkOut + thermalOut;
+  return {
+    totalVariance,
+    contributions: {
+      rin: rinOut,
+      shot: shotOut,
+      dark: darkOut,
+      thermal: thermalOut,
+    },
+  };
+}
+
+function computeCoherentNoise(sig, lo, params) {
+  const invSqrt2 = 1 / Math.sqrt(2);
+  const eSig = scaleSignal(sig, invSqrt2);
+  const eLo = scaleSignal(lo, invSqrt2);
+
+  const e1 = mergeSignals(eSig, eLo);
+  const e2 = mergeSignals(eSig, scaleSignal(eLo, -1));
+  const e3 = mergeSignals(eSig, scaleSignal(eLo, 1, complex(0, 1)));
+  const e4 = mergeSignals(eSig, scaleSignal(eLo, 1, complex(0, -1)));
+
+  const iNoise = computeBalancedNoise(e1, e2, params, 2);
+  const qNoise = computeBalancedNoise(e3, e4, params, 2);
+  return { iNoise, qNoise };
+}
+
+function computePowerBySource(signal) {
+  const powerMap = new Map();
+  if (!signal) return powerMap;
+  signal.forEach((tone) => {
+    const sources = tone.meta && tone.meta.sources
+      ? tone.meta.sources
+      : new Map([[
+        "source",
+        { re: tone.re, im: tone.im, rinLin: Math.pow(10, DEFAULT_RIN_DB / 10), linewidth: DEFAULT_LINEWIDTH },
+      ]]);
+    sources.forEach((source, id) => {
+      const power = source.re * source.re + source.im * source.im;
+      const entry = powerMap.get(id) || { power: 0, rinLin: source.rinLin, linewidth: source.linewidth };
+      entry.power += power;
+      if (!Number.isFinite(entry.rinLin)) entry.rinLin = source.rinLin;
+      powerMap.set(id, entry);
+    });
+  });
+  return powerMap;
+}
+
+function computeTotalPower(powerMap) {
+  let total = 0;
+  powerMap.forEach((entry) => {
+    total += entry.power;
+  });
+  return total;
+}
+
 function addTone(map, freq, tone) {
+  if (!tone) return;
   const key = Number(freq.toFixed(6));
   const existing = map.get(key);
   if (existing) {
-    map.set(key, { re: existing.re + tone.re, im: existing.im + tone.im });
+    existing.re += tone.re;
+    existing.im += tone.im;
+    const mergedSources = mergeToneSources(existing.meta && existing.meta.sources, tone.meta && tone.meta.sources);
+    if (mergedSources) {
+      existing.meta = { sources: mergedSources };
+    }
   } else {
-    map.set(key, { re: tone.re, im: tone.im });
+    map.set(key, cloneTone(tone));
   }
 }
 
@@ -1607,18 +2051,26 @@ function drawPlots(opticalSignals, rfSignals) {
   plots.forEach((plot, portId) => {
     const signals = plot.kind === "rf" ? rfSignals : opticalSignals;
     const signal = signals.get(portId) || new Map();
+  const noise =
+      noiseEnabled && plot.kind === "rf" && plot.noiseMode !== "off"
+        ? computeNoiseForPort(portId, opticalSignals)
+        : null;
     drawSpectrum(
       plot.ctx,
       signal,
       plot.mode,
       plot.canvas.width,
       plot.canvas.height,
-      { showGrid: plot.showGrid, showAxes: plot.showAxes }
+      { showGrid: plot.showGrid, showAxes: plot.showAxes, kind: plot.kind, noise, noiseMode: plot.noiseMode }
     );
   });
 }
 
 function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
+  if (mode === "time") {
+    drawTimeSeries(ctx, signal, width, height, options);
+    return;
+  }
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#0c0c0c";
   ctx.fillRect(0, 0, width, height);
@@ -1662,6 +2114,19 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
     minVal = Math.min(...allValues);
     if (maxVal === minVal) {
       maxVal = minVal + 1;
+    }
+  }
+
+  let noiseValues = null;
+  if (options.noise) {
+    noiseValues = computeNoiseValues(options.noise, mode);
+    if (noiseValues && noiseValues.total !== null) {
+      if (mode === "intensityDb") {
+        maxVal = Math.max(maxVal, noiseValues.total);
+        minVal = Math.min(minVal, noiseValues.total);
+      } else {
+        maxVal = Math.max(maxVal, Math.abs(noiseValues.total));
+      }
     }
   }
 
@@ -1750,6 +2215,10 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
     }
   }
 
+  if (noiseValues) {
+    drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, plotBottom, midY, maxVal, minVal, options.noiseMode);
+  }
+
   entries.forEach((entry, idx) => {
     const freq = entry[0];
     const x = plotLeft + ((freq - minF) / (maxF - minF || 1)) * (plotRight - plotLeft);
@@ -1757,6 +2226,9 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
 
     if (mode === "both") {
       const [real, imag] = comps;
+      if (options.kind === "optical") {
+        drawLinewidthBand(ctx, entry[1], x, plotTop, plotBottom, minF, maxF, plotRight - plotLeft);
+      }
       drawStem(ctx, x, midY, real / maxVal, "#4fd1c5", plotTop, plotBottom);
       drawStem(ctx, x + 3, midY, imag / maxVal, "#f6ad55", plotTop, plotBottom);
     } else {
@@ -1771,6 +2243,9 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
           : "#4fd1c5";
       const normalized =
         mode === "intensityDb" ? (value - minVal) / (maxVal - minVal) : value / maxVal;
+      if (options.kind === "optical") {
+        drawLinewidthBand(ctx, entry[1], x, plotTop, plotBottom, minF, maxF, plotRight - plotLeft);
+      }
       drawStem(ctx, x, midY, normalized, color, plotTop, plotBottom);
     }
 
@@ -1795,6 +2270,8 @@ function getYAxisLabel(mode) {
       return "Intensity (arb)";
     case "intensityDb":
       return "Intensity (dB)";
+    case "time":
+      return "Amplitude (arb)";
     case "imag":
       return "Imag (arb)";
     case "both":
@@ -1819,6 +2296,290 @@ function drawStem(ctx, x, midY, normValue, color, plotTop, plotBottom) {
   ctx.beginPath();
   ctx.arc(x, y, 3, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function createOpticalSourceTone(node, amplitude, phase) {
+  const re = amplitude * Math.cos(phase);
+  const im = amplitude * Math.sin(phase);
+  const rinDb = Number.isFinite(node.params.rinDb) ? node.params.rinDb : DEFAULT_RIN_DB;
+  const rinLin = Math.pow(10, rinDb / 10);
+  const linewidth = Number.isFinite(node.params.linewidth) ? node.params.linewidth : DEFAULT_LINEWIDTH;
+  const sources = new Map();
+  sources.set(node.id, { re, im, rinLin, linewidth });
+  return { re, im, meta: { sources } };
+}
+
+function cloneTone(tone) {
+  if (!tone) return { re: 0, im: 0 };
+  const clone = { re: tone.re, im: tone.im };
+  if (tone.meta && tone.meta.sources) {
+    const sources = new Map();
+    tone.meta.sources.forEach((source, id) => {
+      sources.set(id, {
+        re: source.re,
+        im: source.im,
+        rinLin: source.rinLin,
+        linewidth: source.linewidth,
+      });
+    });
+    clone.meta = { sources };
+  }
+  return clone;
+}
+
+function mergeToneSources(aSources, bSources) {
+  if (!aSources && !bSources) return null;
+  const result = new Map();
+  if (aSources) {
+    aSources.forEach((source, id) => {
+      result.set(id, {
+        re: source.re,
+        im: source.im,
+        rinLin: source.rinLin,
+        linewidth: source.linewidth,
+      });
+    });
+  }
+  if (bSources) {
+    bSources.forEach((source, id) => {
+      const existing = result.get(id);
+      if (existing) {
+        existing.re += source.re;
+        existing.im += source.im;
+      } else {
+        result.set(id, {
+          re: source.re,
+          im: source.im,
+          rinLin: source.rinLin,
+          linewidth: source.linewidth,
+        });
+      }
+    });
+  }
+  return result;
+}
+
+function scaleTone(tone, factor) {
+  if (!tone) return { re: 0, im: 0 };
+  const scaled = complexMul(tone, factor);
+  const result = { re: scaled.re, im: scaled.im };
+  if (tone.meta && tone.meta.sources) {
+    const sources = new Map();
+    tone.meta.sources.forEach((source, id) => {
+      const scaledSource = complexMul(source, factor);
+      sources.set(id, {
+        re: scaledSource.re,
+        im: scaledSource.im,
+        rinLin: source.rinLin,
+        linewidth: source.linewidth,
+      });
+    });
+    result.meta = { sources };
+  }
+  return result;
+}
+
+function drawTimeSeries(ctx, signal, width, height, options = {}) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#0c0c0c";
+  ctx.fillRect(0, 0, width, height);
+
+  const entries = Array.from(signal.entries()).sort((a, b) => a[0] - b[0]);
+  if (entries.length === 0) {
+    ctx.fillStyle = "#777";
+    ctx.font = "11px Avenir Next";
+    ctx.fillText("No signal", 10, height / 2);
+    return;
+  }
+
+  const freqs = entries.map((entry) => Math.abs(entry[0]));
+  const maxFreq = Math.max(...freqs, 1);
+  const period = maxFreq > 0 ? 1 / maxFreq : 1;
+  const samples = Math.max(120, Math.round(width));
+  const values = [];
+
+  for (let i = 0; i < samples; i++) {
+    const t = (i / (samples - 1)) * period;
+    let sum = 0;
+    entries.forEach(([freq, amp]) => {
+      const angle = 2 * Math.PI * freq * t;
+      sum += amp.re * Math.cos(angle) - amp.im * Math.sin(angle);
+    });
+    values.push(sum);
+  }
+
+  const maxVal = Math.max(...values.map((v) => Math.abs(v)), 1e-6);
+  const plotLeft = options.showAxes ? 32 : 12;
+  const plotRight = width - 12;
+  const plotTop = 12;
+  const plotBottom = height - 20;
+  const midY = (plotTop + plotBottom) / 2;
+
+  if (options.showGrid) {
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.lineWidth = 1;
+    const vLines = 5;
+    const hLines = 4;
+    for (let i = 0; i <= vLines; i++) {
+      const x = plotLeft + (i / vLines) * (plotRight - plotLeft);
+      ctx.beginPath();
+      ctx.moveTo(x, plotTop);
+      ctx.lineTo(x, plotBottom);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= hLines; i++) {
+      const y = plotTop + (i / hLines) * (plotBottom - plotTop);
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, y);
+      ctx.lineTo(plotRight, y);
+      ctx.stroke();
+    }
+  }
+
+  if (options.showAxes) {
+    ctx.strokeStyle = "#333";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, midY);
+    ctx.lineTo(plotRight, midY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotTop);
+    ctx.lineTo(plotLeft, plotBottom);
+    ctx.stroke();
+
+    const ticks = 4;
+    ctx.fillStyle = "#888";
+    ctx.font = "9px Avenir Next";
+    for (let i = 0; i <= ticks; i++) {
+      const y = plotTop + (i / ticks) * (plotBottom - plotTop);
+      const value = maxVal - (i / ticks) * (2 * maxVal);
+      ctx.strokeStyle = "#444";
+      ctx.beginPath();
+      ctx.moveTo(plotLeft - 4, y);
+      ctx.lineTo(plotLeft, y);
+      ctx.stroke();
+      ctx.fillText(formatAxisValue(value), 2, y + 3);
+    }
+
+    ctx.save();
+    ctx.fillStyle = "#999";
+    ctx.font = "10px Avenir Next";
+    ctx.translate(10, (plotTop + plotBottom) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("Amplitude (arb)", 0, 0);
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = "#4fd1c5";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  values.forEach((value, idx) => {
+    const x = plotLeft + (idx / (samples - 1)) * (plotRight - plotLeft);
+    const y = midY - (value / maxVal) * (midY - plotTop);
+    if (idx === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  });
+  ctx.stroke();
+}
+
+function noiseVarianceToModeValue(variance, mode) {
+  const amp = Math.sqrt(Math.max(variance || 0, 0));
+  if (mode === "intensity") return amp * amp;
+  if (mode === "intensityDb") return 10 * Math.log10(amp * amp + 1e-12);
+  return amp;
+}
+
+function computeNoiseValues(noise, mode) {
+  if (!noise) return null;
+  const contributions = {};
+  Object.keys(noise.contributions).forEach((key) => {
+    contributions[key] = noiseVarianceToModeValue(noise.contributions[key], mode);
+  });
+  return {
+    total: noiseVarianceToModeValue(noise.totalVariance, mode),
+    contributions,
+    variances: { ...noise.contributions },
+    totalVariance: noise.totalVariance,
+  };
+}
+
+function drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, plotBottom, midY, maxVal, minVal, noiseMode) {
+  const toY = (value) => {
+    const normalized =
+      mode === "intensityDb" ? (value - minVal) / (maxVal - minVal || 1) : value / (maxVal || 1);
+    return midY - normalized * (midY - plotTop);
+  };
+
+  const colors = {
+    rin: "rgba(79, 209, 197, 0.5)",
+    shot: "rgba(246, 173, 85, 0.5)",
+    dark: "rgba(183, 148, 244, 0.5)",
+    thermal: "rgba(144, 205, 244, 0.5)",
+  };
+
+  if (noiseMode === "stack") {
+    let cumulative = 0;
+    const order = ["rin", "shot", "dark", "thermal"];
+    order.forEach((key) => {
+      const variance = noiseValues.variances[key] || 0;
+      if (variance <= 0) return;
+      cumulative += variance;
+      const currentValue = noiseVarianceToModeValue(cumulative, mode);
+      const previousValue = noiseVarianceToModeValue(cumulative - variance, mode);
+      const yTop = toY(currentValue);
+      const yBottom = toY(previousValue);
+      ctx.fillStyle = colors[key];
+      ctx.fillRect(plotLeft, yTop, plotRight - plotLeft, yBottom - yTop);
+    });
+    return;
+  }
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  const y = toY(noiseValues.total);
+  ctx.beginPath();
+  ctx.moveTo(plotLeft, y);
+  ctx.lineTo(plotRight, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.font = "9px Avenir Next";
+  ctx.fillText("Noise", plotRight - 34, Math.max(plotTop + 10, y - 4));
+  ctx.restore();
+}
+
+function computeToneLinewidth(tone) {
+  if (!tone || !tone.meta || !tone.meta.sources) return 0;
+  let weighted = 0;
+  let total = 0;
+  tone.meta.sources.forEach((source) => {
+    const power = source.re * source.re + source.im * source.im;
+    total += power;
+    weighted += power * (source.linewidth || 0);
+  });
+  if (total <= 0) return 0;
+  return weighted / total;
+}
+
+function drawLinewidthBand(ctx, tone, x, plotTop, plotBottom, minF, maxF, plotWidth) {
+  const linewidth = computeToneLinewidth(tone);
+  if (!linewidth || linewidth <= 0) return;
+  const span = maxF - minF || 1;
+  const bandWidth = clamp((linewidth / span) * plotWidth, 2, plotWidth);
+  ctx.strokeStyle = "rgba(79, 209, 197, 0.2)";
+  ctx.lineWidth = bandWidth;
+  ctx.beginPath();
+  ctx.moveTo(x, plotBottom);
+  ctx.lineTo(x, plotTop);
+  ctx.stroke();
+  ctx.lineWidth = 1;
 }
 
 function complex(re, im) {
@@ -2018,6 +2779,72 @@ function setZoom(value, anchor) {
   updatePlotsPosition();
 }
 
+function fitViewToDiagram() {
+  if (nodes.length === 0) {
+    setView(1, 0, 0);
+    return;
+  }
+
+  const minX = Math.min(...nodes.map((node) => node.x));
+  const minY = Math.min(...nodes.map((node) => node.y));
+  const maxX = Math.max(...nodes.map((node) => node.x + NODE_WIDTH_PX));
+  const maxY = Math.max(...nodes.map((node) => node.y + NODE_HEIGHT_PX));
+
+  const diagramWidth = Math.max(1, maxX - minX);
+  const diagramHeight = Math.max(1, maxY - minY);
+  const padding = 48;
+  const availableWidth = Math.max(1, canvasContainer.clientWidth - padding * 2);
+  const availableHeight = Math.max(1, canvasContainer.clientHeight - padding * 2);
+  const zoomX = availableWidth / diagramWidth;
+  const zoomY = availableHeight / diagramHeight;
+  const fitZoom = clamp(Math.min(zoomX, zoomY), ZOOM_MIN, ZOOM_MAX);
+
+  const centeredPanX = (canvasContainer.clientWidth - diagramWidth * fitZoom) * 0.5 - minX * fitZoom;
+  const centeredPanY = (canvasContainer.clientHeight - diagramHeight * fitZoom) * 0.5 - minY * fitZoom;
+  setView(fitZoom, centeredPanX, centeredPanY);
+}
+
+function isLikelyTrackpadWheel(event) {
+  if (event.deltaMode !== 0) {
+    return false;
+  }
+  if (Math.abs(event.deltaX) > 0.5) {
+    return true;
+  }
+  return Math.abs(event.deltaY) < 24;
+}
+
+function applyWheelPan(deltaX, deltaY) {
+  panX -= deltaX;
+  panY -= deltaY;
+  applyTransform();
+  updateConnections();
+  updatePlotsPosition();
+}
+
+function getContainerPoint(event) {
+  const rect = canvasContainer.getBoundingClientRect();
+  const clientX = Number.isFinite(event.clientX) ? event.clientX : rect.left + rect.width / 2;
+  const clientY = Number.isFinite(event.clientY) ? event.clientY : rect.top + rect.height / 2;
+  return {
+    x: clientX - rect.left,
+    y: clientY - rect.top,
+  };
+}
+
+function applyPinchAndPanFromStart(state, currentMid, scale) {
+  if (!state || !currentMid) {
+    return;
+  }
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const nextZoom = clamp(state.startZoom * safeScale, ZOOM_MIN, ZOOM_MAX);
+  const anchorSceneX = (state.startMid.x - state.startPanX) / state.startZoom;
+  const anchorSceneY = (state.startMid.y - state.startPanY) / state.startZoom;
+  const nextPanX = currentMid.x - anchorSceneX * nextZoom;
+  const nextPanY = currentMid.y - anchorSceneY * nextZoom;
+  setView(nextZoom, nextPanX, nextPanY);
+}
+
 function updateZoomLabel() {
   const label = document.getElementById("zoom-label");
   if (label) {
@@ -2029,6 +2856,13 @@ function updateBiasToggleLabel() {
   const button = document.getElementById("bias-toggle");
   if (button) {
     button.textContent = biasDisplayMode === "rad" ? "Bias: rad" : "Bias: π";
+  }
+}
+
+function updateNoiseToggleLabel() {
+  const button = document.getElementById("noise-toggle");
+  if (button) {
+    button.textContent = noiseEnabled ? "Noise: On" : "Noise: Off";
   }
 }
 
@@ -2169,9 +3003,16 @@ function handleTouchPointerDown(event) {
       y: (points[0].y + points[1].y) / 2,
     };
     const dist = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    const rect = canvasContainer.getBoundingClientRect();
     touchPinchState = {
       startDist: dist,
       startZoom: zoom,
+      startPanX: panX,
+      startPanY: panY,
+      startMid: {
+        x: mid.x - rect.left,
+        y: mid.y - rect.top,
+      },
     };
     touchPanState = null;
   }
@@ -2200,13 +3041,12 @@ function handleTouchPointerMove(event) {
     };
     const dist = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
     const rect = canvasContainer.getBoundingClientRect();
-    const anchor = {
+    const currentMid = {
       x: mid.x - rect.left,
       y: mid.y - rect.top,
     };
     const scale = touchPinchState ? dist / touchPinchState.startDist : 1;
-    const newZoom = (touchPinchState ? touchPinchState.startZoom : zoom) * scale;
-    setZoom(newZoom, anchor);
+    applyPinchAndPanFromStart(touchPinchState, currentMid, scale);
   }
 }
 
@@ -2249,6 +3089,7 @@ function deleteNode(nodeId) {
       plots.delete(portId);
     }
   });
+  updateOverlayState();
 
   connections = connections.filter(
     (conn) => !conn.from.startsWith(`${nodeId}:`) && !conn.to.startsWith(`${nodeId}:`)
@@ -2292,6 +3133,7 @@ function serializeDiagram() {
       panX,
       panY,
       biasDisplayMode,
+      noiseEnabled,
     },
     nodes: nodes.map((node) => ({
       id: node.id,
@@ -2421,6 +3263,24 @@ function showAutosaveIndicator(text) {
   }, 1500);
 }
 
+function runAutosaveCleanup() {
+  try {
+    if (autosaveTimer) {
+      clearTimeout(autosaveTimer);
+      autosaveTimer = null;
+    }
+    const alreadyCleaned = localStorage.getItem(AUTOSAVE_CLEANUP_MARKER_KEY) === "done";
+    if (alreadyCleaned) {
+      return;
+    }
+    LEGACY_AUTOSAVE_KEYS.forEach((key) => localStorage.removeItem(key));
+    localStorage.removeItem(AUTOSAVE_KEY);
+    localStorage.setItem(AUTOSAVE_CLEANUP_MARKER_KEY, "done");
+  } catch (err) {
+    console.warn("Failed to clean autosave keys", err);
+  }
+}
+
 function loadDiagram(data) {
   if (!data || !data.nodes || !Array.isArray(data.nodes)) {
     alert("Invalid diagram file.");
@@ -2428,7 +3288,8 @@ function loadDiagram(data) {
   }
   resetCanvas();
 
-  data.nodes.forEach((node) => {
+  const normalized = normalizeLoadedNodes(data.nodes);
+  normalized.nodes.forEach((node) => {
     if (!NODE_DEFS[node.type]) return;
     createNode(node.type, node.x, node.y, {
       id: node.id,
@@ -2437,9 +3298,10 @@ function loadDiagram(data) {
     });
   });
 
-  connections = Array.isArray(data.connections) ? data.connections.map((conn) => ({ ...conn })) : [];
+  const rawConnections = Array.isArray(data.connections) ? data.connections.map((conn) => ({ ...conn })) : [];
+  connections = resolveLoadedConnections(rawConnections, normalized.idAliases);
   const maxConnId = connections.reduce((maxId, conn) => {
-    const match = /conn-(\\d+)/.exec(conn.id || "");
+    const match = /conn-(\d+)/.exec(conn.id || "");
     if (match) {
       return Math.max(maxId, Number(match[1]));
     }
@@ -2450,6 +3312,15 @@ function loadDiagram(data) {
   if (data.view) {
     biasDisplayMode = data.view.biasDisplayMode || biasDisplayMode;
     updateBiasToggleLabel();
+    if (typeof data.view.noiseEnabled === "boolean") {
+      noiseEnabled = data.view.noiseEnabled;
+      updateNoiseToggleLabel();
+      plots.forEach((plot) => {
+        if (plot.noiseSelect) {
+          plot.noiseSelect.disabled = plot.kind !== "rf" || !noiseEnabled;
+        }
+      });
+    }
     nodes.forEach((node) => renderNodeBody(node));
     panX = Number.isFinite(data.view.panX) ? data.view.panX : panX;
     panY = Number.isFinite(data.view.panY) ? data.view.panY : panY;
@@ -2464,15 +3335,127 @@ function loadDiagram(data) {
   recomputeAndRedraw();
 }
 
+function normalizeLoadedNodes(inputNodes) {
+  if (!Array.isArray(inputNodes)) return { nodes: [], idAliases: new Map() };
+
+  let nextNodeNumericId = inputNodes.reduce((maxValue, node) => {
+    const match = /node-(\d+)/.exec((node && node.id) || "");
+    if (!match) return maxValue;
+    const numeric = Number(match[1]);
+    return Number.isFinite(numeric) ? Math.max(maxValue, numeric) : maxValue;
+  }, 0) + 1;
+
+  const usedIds = new Set();
+  const idAliases = new Map();
+  const normalized = [];
+  inputNodes.forEach((node) => {
+    const safeNode = node && typeof node === "object" ? node : {};
+    const candidateId = safeNode && typeof safeNode.id === "string" ? safeNode.id.trim() : "";
+
+    // Duplicate IDs are a known corruption mode from older builds.
+    // Keep the first occurrence as canonical and drop later duplicates.
+    if (candidateId) {
+      if (idAliases.has(candidateId)) {
+        return;
+      }
+      let canonicalId = candidateId;
+      if (usedIds.has(canonicalId)) {
+        do {
+          canonicalId = `node-${nextNodeNumericId++}`;
+        } while (usedIds.has(canonicalId));
+      }
+      usedIds.add(canonicalId);
+      idAliases.set(candidateId, canonicalId);
+      normalized.push({
+        ...safeNode,
+        id: canonicalId,
+      });
+      return;
+    }
+
+    let generatedId = "";
+    do {
+      generatedId = `node-${nextNodeNumericId++}`;
+    } while (usedIds.has(generatedId));
+    usedIds.add(generatedId);
+    normalized.push({
+      ...safeNode,
+      id: generatedId,
+    });
+  });
+  return { nodes: normalized, idAliases };
+}
+
+function parsePortRef(endpoint) {
+  if (typeof endpoint !== "string") return null;
+  const separator = endpoint.indexOf(":");
+  if (separator <= 0 || separator >= endpoint.length - 1) return null;
+  return {
+    nodeId: endpoint.slice(0, separator),
+    portName: endpoint.slice(separator + 1),
+  };
+}
+
+function getCandidatePortRefs(endpoint, idAliases) {
+  const parsed = parsePortRef(endpoint);
+  if (!parsed) return [];
+  const canonicalNodeId = idAliases.get(parsed.nodeId);
+  if (canonicalNodeId) {
+    return [`${canonicalNodeId}:${parsed.portName}`];
+  }
+  return [endpoint];
+}
+
+function resolveLoadedConnections(rawConnections, idAliases) {
+  if (!Array.isArray(rawConnections)) return [];
+  const resolved = [];
+
+  rawConnections.forEach((conn, index) => {
+    if (!conn || typeof conn.from !== "string" || typeof conn.to !== "string") return;
+    const fromCandidates = getCandidatePortRefs(conn.from, idAliases);
+    const toCandidates = getCandidatePortRefs(conn.to, idAliases);
+    if (fromCandidates.length === 0 || toCandidates.length === 0) return;
+
+    let fromRef = fromCandidates[0];
+    let toRef = toCandidates[0];
+    let fromPort = portIndex.get(fromRef);
+    let toPort = portIndex.get(toRef);
+    if (!fromPort || !toPort) return;
+
+    if (fromPort.direction === "in" && toPort.direction === "out") {
+      [fromPort, toPort] = [toPort, fromPort];
+      [fromRef, toRef] = [toRef, fromRef];
+    }
+    if (fromPort.direction !== "out" || toPort.direction !== "in") return;
+    if (fromPort.kind !== toPort.kind) return;
+
+    const filtered = resolved.filter((existing) => existing.to !== toRef);
+    resolved.splice(0, resolved.length, ...filtered);
+    resolved.push({
+      id: typeof conn.id === "string" ? conn.id : `conn-${index + 1}`,
+      from: fromRef,
+      to: toRef,
+      kind: fromPort.kind,
+    });
+  });
+
+  return resolved;
+}
+
 function resetCanvas() {
   nodes = [];
   connections = [];
+  // Defensive cleanup: removes any orphaned DOM nodes from prior bad ID collisions.
+  canvas.querySelectorAll(".node").forEach((el) => el.remove());
+  plotsLayer.querySelectorAll(".plot-window").forEach((el) => el.remove());
+  plotOverlay.querySelectorAll(".plot-window").forEach((el) => el.remove());
   nodeElements.forEach((el) => el.remove());
   nodeElements.clear();
   portElements.clear();
   portIndex.clear();
   plots.forEach((plot) => plot.el.remove());
   plots.clear();
+  updateOverlayState();
   selectedNodeIds = new Set();
   selectedConnectionId = null;
   connectionIdCounter = 1;
@@ -2557,6 +3540,22 @@ biasToggleBtn.addEventListener("click", () => {
   updateBiasToggleLabel();
   nodes.forEach((node) => renderNodeBody(node));
   renderProperties();
+  plots.forEach((plot) => {
+    plot.lastParamValues = null;
+  });
+  recomputeAndRedraw();
+});
+
+const noiseToggleBtn = document.getElementById("noise-toggle");
+noiseToggleBtn.addEventListener("click", () => {
+  noiseEnabled = !noiseEnabled;
+  updateNoiseToggleLabel();
+  plots.forEach((plot) => {
+    if (plot.noiseSelect) {
+      plot.noiseSelect.disabled = plot.kind !== "rf" || !noiseEnabled;
+    }
+  });
+  recomputeAndRedraw();
 });
 
 const saveBtn = document.getElementById("save-diagram");
@@ -2598,7 +3597,7 @@ saveBtn.addEventListener("click", () => {
 });
 
 saveAsBtn.addEventListener("click", () => {
-  const suggested = lastManualSaveName.replace(/\\.json$/i, "");
+  const suggested = lastManualSaveName.replace(/\.json$/i, "");
   const name = prompt("Save diagram as:", suggested);
   if (!name) return;
   const filename = name.endsWith(".json") ? name : `${name}.json`;
@@ -2637,6 +3636,7 @@ loadInput.addEventListener("change", () => {
 const zoomInBtn = document.getElementById("zoom-in");
 const zoomOutBtn = document.getElementById("zoom-out");
 const zoomResetBtn = document.getElementById("zoom-reset");
+const fitViewBtn = document.getElementById("fit-view");
 
 zoomInBtn.addEventListener("click", () => {
   const anchor = {
@@ -2662,17 +3662,78 @@ zoomResetBtn.addEventListener("click", () => {
   setZoom(1, anchor);
 });
 
+if (fitViewBtn) {
+  fitViewBtn.addEventListener("click", () => {
+    fitViewToDiagram();
+  });
+}
+
 canvasContainer.addEventListener(
   "wheel",
   (event) => {
     event.preventDefault();
+    const anchor = getContainerPoint(event);
+
+    // Trackpad pinch and browser zoom gestures report wheel+ctrl/meta.
+    if (event.ctrlKey || event.metaKey) {
+      const factor = Math.exp(-event.deltaY * 0.0025);
+      const nextZoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
+      const sx = (anchor.x - panX) / zoom;
+      const sy = (anchor.y - panY) / zoom;
+      let nextPanX = anchor.x - sx * nextZoom;
+      const nextPanY = anchor.y - sy * nextZoom;
+      // Keep horizontal two-finger motion while pinching for drawing-app style navigation.
+      if (Math.abs(event.deltaX) > 0.01) {
+        nextPanX -= event.deltaX;
+      }
+      setView(nextZoom, nextPanX, nextPanY);
+      return;
+    }
+
+    // Two-finger trackpad scroll pans the canvas.
+    if (isLikelyTrackpadWheel(event)) {
+      applyWheelPan(event.deltaX, event.deltaY);
+      return;
+    }
+
+    // Traditional mouse wheel continues to zoom.
     const factor = event.deltaY < 0 ? 1.12 : 0.9;
-    const rect = canvasContainer.getBoundingClientRect();
-    const anchor = {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
-    };
     setZoom(zoom * factor, anchor);
+  },
+  { passive: false }
+);
+
+canvasContainer.addEventListener(
+  "gesturestart",
+  (event) => {
+    event.preventDefault();
+    const startMid = getContainerPoint(event);
+    gestureState = {
+      startZoom: zoom,
+      startPanX: panX,
+      startPanY: panY,
+      startMid,
+    };
+  },
+  { passive: false }
+);
+
+canvasContainer.addEventListener(
+  "gesturechange",
+  (event) => {
+    event.preventDefault();
+    const scale = Number.isFinite(event.scale) ? event.scale : 1;
+    const currentMid = getContainerPoint(event);
+    applyPinchAndPanFromStart(gestureState, currentMid, scale);
+  },
+  { passive: false }
+);
+
+canvasContainer.addEventListener(
+  "gestureend",
+  (event) => {
+    event.preventDefault();
+    gestureState = null;
   },
   { passive: false }
 );
@@ -2712,6 +3773,9 @@ initPalette();
 resetCanvas();
 setZoom(1);
 updateBiasToggleLabel();
+updateNoiseToggleLabel();
+runAutosaveCleanup();
+let autosaveRestored = false;
 
 try {
   const meta = JSON.parse(localStorage.getItem(MANUAL_SAVE_META_KEY) || "{}");
@@ -2734,6 +3798,7 @@ try {
       const shouldRestore = confirm("Autosave found. Restore it?");
       if (shouldRestore) {
         loadDiagram(autosaveData);
+        autosaveRestored = true;
       }
     }
   }
@@ -2741,18 +3806,20 @@ try {
   console.warn("Failed to restore autosave", err);
 }
 
-// Seed with a minimal example
-createNode("opticalSource", 120, 120);
-createNode("phaseShifter", 360, 140);
-createNode("rfSource", 120, 320);
-createNode("rfSplitter", 320, 320);
-createNode("mzm", 560, 160);
+if (!autosaveRestored && nodes.length === 0) {
+  // Seed with a minimal example
+  createNode("opticalSource", 120, 120);
+  createNode("phaseShifter", 360, 140);
+  createNode("rfSource", 120, 320);
+  createNode("rfSplitter", 320, 320);
+  createNode("mzm", 560, 160);
 
-connectPorts("node-1:optOut", "node-2:optIn");
-connectPorts("node-3:rfOut", "node-4:rfIn");
-connectPorts("node-4:rfOutA", "node-2:rfIn");
-connectPorts("node-2:optOut", "node-5:optIn");
-connectPorts("node-4:rfOutB", "node-5:rfIn");
+  connectPorts("node-1:optOut", "node-2:optIn");
+  connectPorts("node-3:rfOut", "node-4:rfIn");
+  connectPorts("node-4:rfOutA", "node-2:rfIn");
+  connectPorts("node-2:optOut", "node-5:optIn");
+  connectPorts("node-4:rfOutB", "node-5:rfIn");
+}
 
 window.addEventListener("resize", () => {
   updateConnections();

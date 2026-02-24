@@ -12,14 +12,29 @@ with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
 
     page = browser.new_page(viewport={"width": 1400, "height": 900})
+    console_errors = []
+    page_errors = []
+    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.on("dialog", lambda dialog: dialog.dismiss())
+    page.add_init_script("localStorage.clear();")
     page.goto(FILE_URL, wait_until="domcontentloaded")
     page.wait_for_selector("#canvas")
 
-    # Interactive gestures
+    # Interactive gestures + plot controls
     source = page.locator(".palette-item", has_text="Optical Source")
     canvas = page.locator("#canvas-container")
     source.drag_to(canvas, target_position={"x": 320, "y": 220})
-    page.locator(".port.optical").first.click()
+    page.evaluate(
+        """
+        () => {
+          const firstOptical = Array.from(portIndex.keys()).find((id) => id.includes("optOut"));
+          if (firstOptical) {
+            togglePlot(firstOptical);
+          }
+        }
+        """
+    )
     # Toggle axes + grid and resize plot
     plot = page.locator(".plot-window").first
     if plot.count() > 0:
@@ -33,6 +48,12 @@ with sync_playwright() as p:
                 page.mouse.down()
                 page.mouse.move(box["x"] + 80, box["y"] + 60)
                 page.mouse.up()
+        expand = plot.locator(".plot-expand")
+        if expand.count() > 0:
+            expand.click()
+            expand.click()
+        # switch to time mode
+        plot.locator("select").first.select_option("time")
     page.mouse.move(700, 450)
     page.mouse.wheel(0, -400)
     page.keyboard.down("Space")
@@ -48,8 +69,10 @@ with sync_playwright() as p:
     page.keyboard.press("Delete")
     page.wait_for_timeout(1200)
 
-    # Toggle bias display
+    # Toggle bias display + noise
     page.locator("#bias-toggle").click()
+    page.locator("#noise-toggle").click()
+    page.locator("#noise-toggle").click()
 
     # Add DPMZM and connect to sources
     dpmzm = page.locator(".palette-item", has_text="DPMZM")
@@ -167,21 +190,44 @@ with sync_playwright() as p:
             return Math.hypot(tone.re, tone.im);
           };
 
+          // Optical filter test (out of band attenuation)
+          createNode("opticalSource", 140, 820);
+          createNode("opticalFilter", 360, 820);
+          const srcG = nodes.find((n) => n.type === "opticalSource" && n.x === 140 && n.y === 820);
+          const filt = nodes.find((n) => n.type === "opticalFilter");
+          srcG.params.frequency = 5;
+          srcG.params.amplitude = 1;
+          filt.params.centerFrequency = 0;
+          filt.params.bandwidth = 1;
+          filt.params.stopAttenDb = 40;
+          connectPorts(`${srcG.id}:optOut`, `${filt.id}:optIn`);
+
+          const afterFilter = computeSignals().optical.get(`${filt.id}:optOut`) || new Map();
+          const filterTone = afterFilter.get(5);
+          const filterMag = filterTone ? Math.hypot(filterTone.re, filterTone.im) : 0;
+
+          // Linewidth test
+          srcA.params.linewidth = 0.5;
+          const linewidthTone = computeSignals().optical.get(`${carrierCoupler.id}:outB`)?.get(0);
+          const linewidthVal = linewidthTone ? computeToneLinewidth(linewidthTone) : 0;
+
           return {
             carrierOutA: getMag(carrierOutA, 0),
             carrierOutB: getMag(carrierOutB, 0),
             sidebandOutA: getMag(sidebandOutA, 1),
             sidebandOutB: getMag(sidebandOutB, 1),
+            filterMag,
+            linewidthVal,
             pdBeat: (() => {
               createNode("opticalSource", 780, 160); // srcE
               createNode("opticalSource", 780, 300); // srcF
               createNode("directionalCoupler", 1000, 220); // mixCoupler
               createNode("photodetector", 1220, 220); // pd
 
-              const srcE = nodes[10];
-              const srcF = nodes[11];
-              const mixCoupler = nodes[12];
-              const pd = nodes[13];
+              const srcE = nodes.find((n) => n.type === "opticalSource" && n.x === 780 && n.y === 160);
+              const srcF = nodes.find((n) => n.type === "opticalSource" && n.x === 780 && n.y === 300);
+              const mixCoupler = nodes.find((n) => n.type === "directionalCoupler" && n.x === 1000 && n.y === 220);
+              const pd = nodes.find((n) => n.type === "photodetector" && n.x === 1220 && n.y === 220);
 
               srcE.params.frequency = 0;
               srcE.params.amplitude = 1;
@@ -197,9 +243,14 @@ with sync_playwright() as p:
               connectPorts(`${srcF.id}:optOut`, `${mixCoupler.id}:inB`);
               connectPorts(`${mixCoupler.id}:outA`, `${pd.id}:optIn`);
 
-              const pdSignals = computeSignals().rf;
+              const result = computeSignals();
+              const pdSignals = result.rf;
               const pdOut = pdSignals.get(`${pd.id}:rfOut`) || new Map();
-              return getMag(pdOut, 1);
+              const noise = computeNoiseForPort(`${pd.id}:rfOut`, result.optical);
+              return {
+                beat: getMag(pdOut, 1),
+                noiseTotal: noise ? noise.totalVariance : null,
+              };
             })(),
           };
         }
@@ -221,6 +272,40 @@ with sync_playwright() as p:
         """
     )
     print("Autosave state:", autosave_state)
+
+    # UI regression checks: selection box, delete connection, plot close
+    ui_result = page.evaluate(
+        """
+        () => {
+          resetCanvas();
+          createNode("opticalSource", 120, 120);
+          createNode("directionalCoupler", 360, 120);
+          connectPorts("node-1:optOut", "node-2:inA");
+          const connId = connections[0]?.id || null;
+          togglePlot("node-1:optOut");
+          const plotCount = plots.size;
+          if (connId) {
+            deleteConnection(connId);
+          }
+          const remainingConnections = connections.length;
+          const plotStillThere = plots.size === plotCount;
+          if (plotStillThere) {
+            togglePlot("node-1:optOut");
+          }
+          return {
+            connDeleted: remainingConnections === 0,
+            plotOpened: plotCount === 1,
+            plotClosed: plots.size === 0,
+          };
+        }
+        """
+    )
+    print("UI checks:", ui_result)
+
+    if console_errors:
+        print("Console errors:", console_errors)
+    if page_errors:
+        print("Page errors:", page_errors)
 
     page.screenshot(path="playwright_snapshot.png", full_page=True)
 
