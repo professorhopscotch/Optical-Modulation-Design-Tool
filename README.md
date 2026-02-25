@@ -24,7 +24,7 @@ Highlights
 - Optical sources include RIN and linewidth settings (linewidth visualized on optical plots).
 - Zoom with toolbar controls or mouse wheel.
 - Two-finger trackpad scroll pans the canvas.
-- Trackpad pinch zoom supports concurrent horizontal pan motion.
+- Trackpad pinch uses cumulative pinch separation for zoom and gesture centroid for pan.
 - Safari/iPad gesture events are supported for pinch-to-zoom navigation.
 - Touch pinch supports simultaneous zoom + pan (drawing-app style).
 - Use Fit Diagram to frame all blocks currently in the diagram.

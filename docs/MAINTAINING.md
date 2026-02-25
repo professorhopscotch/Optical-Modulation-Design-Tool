@@ -69,10 +69,14 @@ If you skip step 2 or 3, the UI can become stale.
 
 - Mouse wheel: zoom.
 - Two-finger trackpad scroll: pan.
-- Trackpad pinch (wheel with `ctrl/meta`): zoom, with horizontal pan preserved.
+- Trackpad pinch (wheel with `ctrl/meta`): cumulative pinch distance drives zoom, gesture centroid drives pan.
 - Touch drag: pan.
 - Touch pinch: simultaneous zoom + pan around gesture midpoint.
 - Safari `gesturestart/gesturechange/gestureend`: simultaneous zoom + pan support.
+
+Browser note:
+- On Safari gesture events, `event.scale` and gesture midpoint map directly to pinch distance and center.
+- On browsers that only expose ctrl/meta wheel for pinch, we derive scale from cumulative wheel delta and use event client position as centroid proxy; interleaved scroll frames are folded into the same gesture to preserve simultaneous pan+zoom.
 
 ## 5. Save/Load and Autosave
 

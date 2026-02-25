@@ -41,18 +41,26 @@ const touchPointers = new Map();
 let touchPanState = null;
 let touchPinchState = null;
 let gestureState = null;
+let wheelPinchState = null;
 
 const DEFAULT_HARMONIC_ORDER = 3;
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 2.5;
+const WHEEL_PINCH_GESTURE_GAP_MS = 140;
+const WHEEL_PINCH_SENSITIVITY = 0.0025;
 const NODE_WIDTH_PX = 170;
 const NODE_HEIGHT_PX = 96;
 const SLIDER_TARGET_STEPS = 200;
 const MIN_SLIDER_STEP = 1e-4;
 const DEFAULT_RIN_DB = -150;
 const DEFAULT_LINEWIDTH = 0;
+const DEFAULT_CULL_THRESHOLD_DB = -60;
+const TONE_EPS = 1e-9;
 const ELEMENTARY_CHARGE = 1.602176634e-19;
 const BOLTZMANN = 1.380649e-23;
+const BESSEL_CACHE_RESOLUTION = 1e-4;
+const BESSEL_CACHE_LIMIT = 8192;
+const besselCache = new Map();
 
 const NODE_DEFS = {
   opticalSource: {
@@ -107,6 +115,8 @@ const NODE_DEFS = {
       impedance: 50,
       vpi: 3.5,
       harmonicOrder: DEFAULT_HARMONIC_ORDER,
+      truncationMode: "order",
+      cullThresholdDb: DEFAULT_CULL_THRESHOLD_DB,
     },
   },
   mzm: {
@@ -122,6 +132,8 @@ const NODE_DEFS = {
       impedance: 50,
       vpi: 3.5,
       harmonicOrder: DEFAULT_HARMONIC_ORDER,
+      truncationMode: "order",
+      cullThresholdDb: DEFAULT_CULL_THRESHOLD_DB,
     },
   },
   balancedMzm: {
@@ -137,6 +149,8 @@ const NODE_DEFS = {
       impedance: 50,
       vpi: 3.5,
       harmonicOrder: DEFAULT_HARMONIC_ORDER,
+      truncationMode: "order",
+      cullThresholdDb: DEFAULT_CULL_THRESHOLD_DB,
     },
   },
   rfSource: {
@@ -227,6 +241,8 @@ const NODE_DEFS = {
       impedance: 50,
       vpi: 3.5,
       harmonicOrder: DEFAULT_HARMONIC_ORDER,
+      truncationMode: "order",
+      cullThresholdDb: DEFAULT_CULL_THRESHOLD_DB,
     },
   },
 };
@@ -257,7 +273,12 @@ const PROPERTIES = {
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
-    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false },
+    { key: "truncationMode", label: "Expansion Control", type: "select", options: [
+      { value: "order", label: "Harmonic Order" },
+      { value: "cull", label: "Cull Intensities" },
+    ] },
+    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false, visibleWhen: { key: "truncationMode", value: "order" } },
+    { key: "cullThresholdDb", label: "Cull Threshold (dBc)", type: "number", step: "1", range: { min: -140, max: -10 }, visibleWhen: { key: "truncationMode", value: "cull" } },
   ],
   mzm: [
     { key: "bias", labelPi: "Bias (π rad)", labelRad: "Bias (rad)", unit: "pi", type: "number", step: "0.05", range: { min: -2, max: 2 } },
@@ -267,7 +288,12 @@ const PROPERTIES = {
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
-    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false },
+    { key: "truncationMode", label: "Expansion Control", type: "select", options: [
+      { value: "order", label: "Harmonic Order" },
+      { value: "cull", label: "Cull Intensities" },
+    ] },
+    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false, visibleWhen: { key: "truncationMode", value: "order" } },
+    { key: "cullThresholdDb", label: "Cull Threshold (dBc)", type: "number", step: "1", range: { min: -140, max: -10 }, visibleWhen: { key: "truncationMode", value: "cull" } },
   ],
   balancedMzm: [
     { key: "bias", labelPi: "Bias (π rad)", labelRad: "Bias (rad)", unit: "pi", type: "number", step: "0.05", range: { min: -2, max: 2 } },
@@ -277,7 +303,12 @@ const PROPERTIES = {
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
-    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false },
+    { key: "truncationMode", label: "Expansion Control", type: "select", options: [
+      { value: "order", label: "Harmonic Order" },
+      { value: "cull", label: "Cull Intensities" },
+    ] },
+    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false, visibleWhen: { key: "truncationMode", value: "order" } },
+    { key: "cullThresholdDb", label: "Cull Threshold (dBc)", type: "number", step: "1", range: { min: -140, max: -10 }, visibleWhen: { key: "truncationMode", value: "cull" } },
   ],
   rfSource: [
     { key: "frequency", label: "RF Frequency", type: "number", step: "0.1", range: { min: 0, max: 10 } },
@@ -327,7 +358,12 @@ const PROPERTIES = {
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
-    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false },
+    { key: "truncationMode", label: "Expansion Control", type: "select", options: [
+      { value: "order", label: "Harmonic Order" },
+      { value: "cull", label: "Cull Intensities" },
+    ] },
+    { key: "harmonicOrder", label: "Harmonic Order (+/-N)", type: "number", step: "1", min: 1, slider: false, visibleWhen: { key: "truncationMode", value: "order" } },
+    { key: "cullThresholdDb", label: "Cull Threshold (dBc)", type: "number", step: "1", range: { min: -140, max: -10 }, visibleWhen: { key: "truncationMode", value: "cull" } },
   ],
 };
 
@@ -425,6 +461,7 @@ function createNode(type, x, y, options = {}) {
       return;
     }
     event.stopPropagation();
+    event.preventDefault();
     const add = event.shiftKey;
     if (add) {
       toggleNodeSelection(id);
@@ -494,6 +531,7 @@ function createPorts(node, nodeEl) {
 function startNodeDrag(event, node, nodeEl) {
   const startX = event.clientX;
   const startY = event.clientY;
+  document.body.classList.add("dragging-node");
 
   const dragNodes = Array.from(selectedNodeIds).map((id) => {
     const dragNode = nodes.find((n) => n.id === id);
@@ -523,6 +561,7 @@ function startNodeDrag(event, node, nodeEl) {
     nodeEl.removeEventListener("pointermove", onMove);
     nodeEl.removeEventListener("pointerup", onUp);
     nodeEl.removeEventListener("pointercancel", onUp);
+    document.body.classList.remove("dragging-node");
     scheduleAutosave();
   }
 
@@ -674,17 +713,30 @@ function renderNodeBody(node) {
       );
       break;
     case "phaseShifter":
-      lines.push(formatPi(node.params.bias), `N=${node.params.harmonicOrder}`);
+      lines.push(
+        formatPi(node.params.bias),
+        node.params.truncationMode === "cull"
+          ? `Cull=${node.params.cullThresholdDb} dBc`
+          : `N=${node.params.harmonicOrder}`
+      );
       break;
     case "mzm":
     case "balancedMzm":
-      lines.push(formatPi(node.params.bias), `N=${node.params.harmonicOrder}`);
+      lines.push(
+        formatPi(node.params.bias),
+        node.params.truncationMode === "cull"
+          ? `Cull=${node.params.cullThresholdDb} dBc`
+          : `N=${node.params.harmonicOrder}`
+      );
       break;
     case "dpmzm":
       lines.push(
         formatPi(node.params.bias),
         formatPi(node.params.parentPhase, "trim"),
-        `k=${node.params.parentSplit}`
+        `k=${node.params.parentSplit}`,
+        node.params.truncationMode === "cull"
+          ? `Cull=${node.params.cullThresholdDb} dBc`
+          : `N=${node.params.harmonicOrder}`
       );
       break;
     case "rfSource":
@@ -1100,6 +1152,52 @@ function togglePlot(portId) {
   toggles.appendChild(axesLabel);
   controls.appendChild(toggles);
 
+  const scaleControls = document.createElement("div");
+  scaleControls.className = "plot-scale-controls";
+
+  const autoScaleLabel = document.createElement("label");
+  autoScaleLabel.className = "plot-scale-auto";
+  const autoScaleInput = document.createElement("input");
+  autoScaleInput.type = "checkbox";
+  autoScaleInput.checked = true;
+  autoScaleLabel.appendChild(autoScaleInput);
+  autoScaleLabel.appendChild(document.createTextNode("Auto Scale"));
+  scaleControls.appendChild(autoScaleLabel);
+
+  const rangeGrid = document.createElement("div");
+  rangeGrid.className = "plot-range-grid";
+
+  const xMinInput = document.createElement("input");
+  xMinInput.type = "number";
+  xMinInput.step = "0.1";
+  xMinInput.placeholder = "X min";
+  xMinInput.disabled = true;
+
+  const xMaxInput = document.createElement("input");
+  xMaxInput.type = "number";
+  xMaxInput.step = "0.1";
+  xMaxInput.placeholder = "X max";
+  xMaxInput.disabled = true;
+
+  const yMinInput = document.createElement("input");
+  yMinInput.type = "number";
+  yMinInput.step = "0.1";
+  yMinInput.placeholder = "Y min";
+  yMinInput.disabled = true;
+
+  const yMaxInput = document.createElement("input");
+  yMaxInput.type = "number";
+  yMaxInput.step = "0.1";
+  yMaxInput.placeholder = "Y max";
+  yMaxInput.disabled = true;
+
+  rangeGrid.appendChild(xMinInput);
+  rangeGrid.appendChild(xMaxInput);
+  rangeGrid.appendChild(yMinInput);
+  rangeGrid.appendChild(yMaxInput);
+  scaleControls.appendChild(rangeGrid);
+  controls.appendChild(scaleControls);
+
   plotBody.appendChild(canvasEl);
   plotBody.appendChild(controls);
   plotEl.appendChild(plotHeader);
@@ -1123,6 +1221,13 @@ function togglePlot(portId) {
     expanded: false,
     portId,
     noiseSelect,
+    axisRange: {
+      auto: true,
+      xMin: null,
+      xMax: null,
+      yMin: null,
+      yMax: null,
+    },
   };
 
   const closeButton = plotHeader.querySelector(".plot-close");
@@ -1165,6 +1270,38 @@ function togglePlot(portId) {
     plot.showAxes = axesInput.checked;
     recomputeAndRedraw();
   });
+
+  function updateScaleInputsEnabled() {
+    const disabled = plot.axisRange.auto;
+    xMinInput.disabled = disabled;
+    xMaxInput.disabled = disabled;
+    yMinInput.disabled = disabled;
+    yMaxInput.disabled = disabled;
+  }
+
+  function applyManualRanges() {
+    const xMin = Number(xMinInput.value);
+    const xMax = Number(xMaxInput.value);
+    const yMin = Number(yMinInput.value);
+    const yMax = Number(yMaxInput.value);
+    plot.axisRange.xMin = Number.isFinite(xMin) ? xMin : null;
+    plot.axisRange.xMax = Number.isFinite(xMax) ? xMax : null;
+    plot.axisRange.yMin = Number.isFinite(yMin) ? yMin : null;
+    plot.axisRange.yMax = Number.isFinite(yMax) ? yMax : null;
+    recomputeAndRedraw();
+  }
+
+  autoScaleInput.addEventListener("change", () => {
+    plot.axisRange.auto = autoScaleInput.checked;
+    updateScaleInputsEnabled();
+    recomputeAndRedraw();
+  });
+
+  [xMinInput, xMaxInput, yMinInput, yMaxInput].forEach((input) => {
+    input.addEventListener("change", applyManualRanges);
+  });
+
+  updateScaleInputsEnabled();
 
 
   plots.set(portId, plot);
@@ -1620,7 +1757,7 @@ function computeSignals() {
           const optInSignal = optIn.get(`${node.id}:optIn`);
           const gain = node.params.gain ?? 1;
           const responsivity = node.params.responsivity ?? 1;
-          const out = photodetectSpectrum(optInSignal, gain * responsivity);
+          const out = toOneSidedRealSpectrum(photodetectSpectrum(optInSignal, gain * responsivity));
           newRfOut.set(`${node.id}:rfOut`, out);
           break;
         }
@@ -1629,10 +1766,10 @@ function computeSignals() {
           const inB = optIn.get(`${node.id}:optInB`);
           const gain = node.params.gain ?? 1;
           const responsivity = node.params.responsivity ?? 1;
-          const out = differenceSpectra(
+          const out = toOneSidedRealSpectrum(differenceSpectra(
             photodetectSpectrum(inA, gain * responsivity),
             photodetectSpectrum(inB, gain * responsivity)
-          );
+          ));
           newRfOut.set(`${node.id}:rfOut`, out);
           break;
         }
@@ -1642,8 +1779,8 @@ function computeSignals() {
           const gain = node.params.gain ?? 1;
           const responsivity = node.params.responsivity ?? 1;
           const { iOut, qOut } = coherentDetect(sig, lo, gain * responsivity);
-          newRfOut.set(`${node.id}:rfOutI`, iOut);
-          newRfOut.set(`${node.id}:rfOutQ`, qOut);
+          newRfOut.set(`${node.id}:rfOutI`, toOneSidedRealSpectrum(iOut));
+          newRfOut.set(`${node.id}:rfOutQ`, toOneSidedRealSpectrum(qOut));
           break;
         }
         default:
@@ -1703,11 +1840,11 @@ function phaseModulate(signal, rfSignal, params) {
   const rf = primary || { frequency: 0, amplitude: 0, phase: 0 };
   const m = computeModulationIndex(rf, params);
   const bias = (params.bias || 0) * Math.PI;
-  const order = Math.max(1, Math.round(params.harmonicOrder || DEFAULT_HARMONIC_ORDER));
+  const orders = getModulationOrders(m, params);
 
   const output = new Map();
   signal.forEach((amp, freq) => {
-    for (let n = -order; n <= order; n++) {
+    for (const n of orders) {
       const jn = besselJ(n, m);
       if (Math.abs(jn) < 1e-6) continue;
       const factor = complexMul(
@@ -1721,7 +1858,9 @@ function phaseModulate(signal, rfSignal, params) {
     }
   });
 
-  return output;
+  return params.truncationMode === "cull"
+    ? cullSignalByIntensity(output, params.cullThresholdDb)
+    : output;
 }
 
 function mzmModulate(signal, rfSignal, params) {
@@ -1730,7 +1869,7 @@ function mzmModulate(signal, rfSignal, params) {
   const rf = primary || { frequency: 0, amplitude: 0, phase: 0 };
   const m = computeModulationIndex(rf, params);
   const bias = (params.bias || 0) * Math.PI;
-  const order = Math.max(1, Math.round(params.harmonicOrder || DEFAULT_HARMONIC_ORDER));
+  const orders = getModulationOrders(m / 2, params);
 
   const output = new Map();
   const halfBias = bias / 2;
@@ -1738,7 +1877,7 @@ function mzmModulate(signal, rfSignal, params) {
   const expNeg = complexExp(-halfBias);
 
   signal.forEach((amp, freq) => {
-    for (let n = -order; n <= order; n++) {
+    for (const n of orders) {
       const jn = besselJ(n, m / 2);
       if (Math.abs(jn) < 1e-6) continue;
       const parity = n % 2 === 0 ? 1 : -1;
@@ -1754,7 +1893,9 @@ function mzmModulate(signal, rfSignal, params) {
     }
   });
 
-  return output;
+  return params.truncationMode === "cull"
+    ? cullSignalByIntensity(output, params.cullThresholdDb)
+    : output;
 }
 
 function applyOpticalFilter(signal, params) {
@@ -1781,11 +1922,10 @@ function applyOpticalFilter(signal, params) {
 
 function computeModulationIndex(rf, params) {
   if (params.scaleMode === "electrical") {
-    const power = Math.max(0, rf.amplitude || 0);
-    const impedance = Math.max(1e-6, params.impedance || 50);
     const vpi = Math.max(1e-6, params.vpi || 1);
-    const vRms = Math.sqrt(power * impedance);
-    const vPeak = vRms * Math.sqrt(2);
+    // RF tones are propagated as voltage phasors (peak amplitude), so in
+    // electrical mode we map directly to modulation index via Vpi.
+    const vPeak = Math.max(0, rf.amplitude || 0);
     return (Math.PI * vPeak) / vpi;
   }
   return rf.amplitude || 0;
@@ -1831,6 +1971,70 @@ function getPrimaryRfTone(rfMap) {
   return best;
 }
 
+function getModulationOrders(modulationIndex, params) {
+  const truncationMode = params.truncationMode || "order";
+  const harmonicOrder = Math.max(1, Math.round(params.harmonicOrder || DEFAULT_HARMONIC_ORDER));
+  const absIndex = Math.abs(Number(modulationIndex) || 0);
+  const dynamicOrder = Math.max(harmonicOrder, Math.min(40, Math.ceil(absIndex + 8)));
+
+  if (truncationMode !== "cull") {
+    const orders = [];
+    for (let n = -harmonicOrder; n <= harmonicOrder; n++) {
+      orders.push(n);
+    }
+    return orders;
+  }
+
+  const cullThresholdDb = Math.max(-220, Math.min(-1, Number(params.cullThresholdDb ?? DEFAULT_CULL_THRESHOLD_DB)));
+  const thresholdRatio = Math.pow(10, cullThresholdDb / 20);
+  const magnitudes = [];
+  let maxMag = 0;
+  for (let n = -dynamicOrder; n <= dynamicOrder; n++) {
+    const mag = Math.abs(besselJ(n, modulationIndex));
+    maxMag = Math.max(maxMag, mag);
+    magnitudes.push({ n, mag });
+  }
+
+  if (maxMag < TONE_EPS) {
+    return [0];
+  }
+
+  const minMag = maxMag * thresholdRatio;
+  const kept = magnitudes
+    .filter((entry) => entry.mag >= minMag && Number.isFinite(entry.mag))
+    .map((entry) => entry.n)
+    .sort((a, b) => a - b);
+
+  if (kept.length === 0) {
+    return [0];
+  }
+  return kept;
+}
+
+function cullSignalByIntensity(signal, thresholdDb = DEFAULT_CULL_THRESHOLD_DB) {
+  if (!signal || signal.size === 0) return new Map();
+  const clampedThreshold = Math.max(-220, Math.min(-1, Number(thresholdDb ?? DEFAULT_CULL_THRESHOLD_DB)));
+  let maxIntensity = 0;
+  signal.forEach((tone) => {
+    const intensity = tone.re * tone.re + tone.im * tone.im;
+    if (Number.isFinite(intensity)) {
+      maxIntensity = Math.max(maxIntensity, intensity);
+    }
+  });
+  if (maxIntensity <= 0) {
+    return new Map(signal);
+  }
+  const minIntensity = maxIntensity * Math.pow(10, clampedThreshold / 10);
+  const result = new Map();
+  signal.forEach((tone, freq) => {
+    const intensity = tone.re * tone.re + tone.im * tone.im;
+    if (intensity >= minIntensity) {
+      result.set(freq, cloneTone(tone));
+    }
+  });
+  return result;
+}
+
 function photodetectSpectrum(optSignal, gain = 1) {
   if (!optSignal || optSignal.size === 0) return new Map();
   const tones = Array.from(optSignal.entries());
@@ -1847,6 +2051,27 @@ function photodetectSpectrum(optSignal, gain = 1) {
   }
 
   return output;
+}
+
+function toOneSidedRealSpectrum(signal) {
+  if (!signal || signal.size === 0) return new Map();
+  const folded = new Map();
+  signal.forEach((tone, freq) => {
+    const numericFreq = Number(freq);
+    if (!Number.isFinite(numericFreq)) {
+      return;
+    }
+    if (Math.abs(numericFreq) < TONE_EPS) {
+      addTone(folded, 0, tone);
+      return;
+    }
+    if (numericFreq > 0) {
+      addTone(folded, numericFreq, tone);
+      return;
+    }
+    addTone(folded, -numericFreq, complexConj(tone));
+  });
+  return folded;
 }
 
 function differenceSpectra(a, b) {
@@ -2061,7 +2286,14 @@ function drawPlots(opticalSignals, rfSignals) {
       plot.mode,
       plot.canvas.width,
       plot.canvas.height,
-      { showGrid: plot.showGrid, showAxes: plot.showAxes, kind: plot.kind, noise, noiseMode: plot.noiseMode }
+      {
+        showGrid: plot.showGrid,
+        showAxes: plot.showAxes,
+        kind: plot.kind,
+        noise,
+        noiseMode: plot.noiseMode,
+        axisRange: plot.axisRange,
+      }
     );
   });
 }
@@ -2083,11 +2315,26 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
     return;
   }
 
-  const freqs = entries.map((entry) => entry[0]);
-  const minF = Math.min(...freqs, -1);
-  const maxF = Math.max(...freqs, 1);
+  const axisRange = options.axisRange || { auto: true };
+  const useManualRange = axisRange.auto === false;
 
-  const values = entries.map((entry) => {
+  const freqs = entries.map((entry) => entry[0]);
+  let autoMinF = Math.min(...freqs);
+  let autoMaxF = Math.max(...freqs);
+  if (!(autoMaxF > autoMinF + TONE_EPS)) {
+    const pad = Math.max(0.5, Math.abs(autoMaxF) * 0.2 + 0.5);
+    autoMinF -= pad;
+    autoMaxF += pad;
+  }
+
+  let minF = useManualRange && Number.isFinite(axisRange.xMin) ? axisRange.xMin : autoMinF;
+  let maxF = useManualRange && Number.isFinite(axisRange.xMax) ? axisRange.xMax : autoMaxF;
+  if (!(maxF > minF + TONE_EPS)) {
+    maxF = minF + 1;
+  }
+
+  const entriesInView = entries.filter(([freq]) => freq >= minF - TONE_EPS && freq <= maxF + TONE_EPS);
+  const values = entriesInView.map((entry) => {
     const amp = entry[1];
     switch (mode) {
       case "imag":
@@ -2107,14 +2354,21 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
   });
 
   const allValues = values.flat();
-  let maxVal = Math.max(...allValues.map((v) => Math.abs(v)), 1e-6);
-  let minVal = Math.min(...allValues);
+  const maxAbs = Math.max(...allValues.map((v) => Math.abs(v)), 1e-6);
+  let autoYMin;
+  let autoYMax;
   if (mode === "intensityDb") {
-    maxVal = Math.max(...allValues);
-    minVal = Math.min(...allValues);
-    if (maxVal === minVal) {
-      maxVal = minVal + 1;
+    autoYMax = Math.max(...allValues, -20);
+    autoYMin = Math.min(...allValues, autoYMax - 60);
+    if (!(autoYMax > autoYMin + TONE_EPS)) {
+      autoYMax = autoYMin + 1;
     }
+  } else if (mode === "intensity") {
+    autoYMin = 0;
+    autoYMax = Math.max(...allValues, 1e-6);
+  } else {
+    autoYMin = -maxAbs;
+    autoYMax = maxAbs;
   }
 
   let noiseValues = null;
@@ -2122,23 +2376,37 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
     noiseValues = computeNoiseValues(options.noise, mode);
     if (noiseValues && noiseValues.total !== null) {
       if (mode === "intensityDb") {
-        maxVal = Math.max(maxVal, noiseValues.total);
-        minVal = Math.min(minVal, noiseValues.total);
+        autoYMax = Math.max(autoYMax, noiseValues.total);
+        autoYMin = Math.min(autoYMin, noiseValues.total);
+      } else if (mode === "intensity") {
+        autoYMax = Math.max(autoYMax, noiseValues.total);
       } else {
-        maxVal = Math.max(maxVal, Math.abs(noiseValues.total));
+        const absNoise = Math.abs(noiseValues.total);
+        autoYMin = Math.min(autoYMin, -absNoise);
+        autoYMax = Math.max(autoYMax, absNoise);
       }
     }
+  }
+
+  let yMin = useManualRange && Number.isFinite(axisRange.yMin) ? axisRange.yMin : autoYMin;
+  let yMax = useManualRange && Number.isFinite(axisRange.yMax) ? axisRange.yMax : autoYMax;
+  if (!(yMax > yMin + TONE_EPS)) {
+    yMax = yMin + 1;
   }
 
   const plotLeft = options.showAxes ? 32 : 12;
   const plotRight = width - 12;
   const plotTop = 12;
   const plotBottom = height - 20;
-
-  const midY =
+  const xSpan = maxF - minF || 1;
+  const ySpan = yMax - yMin || 1;
+  const toX = (freq) => plotLeft + ((freq - minF) / xSpan) * (plotRight - plotLeft);
+  const toY = (value) => plotBottom - ((value - yMin) / ySpan) * (plotBottom - plotTop);
+  const baselineValue =
     mode === "intensity" || mode === "intensityDb"
-      ? plotBottom
-      : (plotTop + plotBottom) / 2;
+      ? clamp(0, yMin, yMax)
+      : clamp(0, yMin, yMax);
+  const baselineY = toY(baselineValue);
 
   if (options.showGrid) {
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
@@ -2165,17 +2433,23 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
     ctx.strokeStyle = "#333";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(plotLeft, midY);
-    ctx.lineTo(plotRight, midY);
-    ctx.stroke();
-
-    ctx.beginPath();
     ctx.moveTo(plotLeft, plotTop);
     ctx.lineTo(plotLeft, plotBottom);
     ctx.stroke();
 
+    const xAxisValue =
+      mode === "intensity" || mode === "intensityDb"
+        ? clamp(0, yMin, yMax)
+        : clamp(0, yMin, yMax);
+    const yAxisValue = clamp(0, minF, maxF);
+
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, toY(xAxisValue));
+    ctx.lineTo(plotRight, toY(xAxisValue));
+    ctx.stroke();
+
     if (minF <= 0 && maxF >= 0) {
-      const xZero = plotLeft + ((0 - minF) / (maxF - minF || 1)) * (plotRight - plotLeft);
+      const xZero = toX(yAxisValue);
       ctx.beginPath();
       ctx.moveTo(xZero, plotTop);
       ctx.lineTo(xZero, plotBottom);
@@ -2187,14 +2461,7 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
     ctx.font = "9px Avenir Next";
     for (let i = 0; i <= ticks; i++) {
       const y = plotTop + (i / ticks) * (plotBottom - plotTop);
-      let value = 0;
-      if (mode === "intensity") {
-        value = maxVal - (i / ticks) * maxVal;
-      } else if (mode === "intensityDb") {
-        value = maxVal - (i / ticks) * (maxVal - minVal);
-      } else {
-        value = maxVal - (i / ticks) * (2 * maxVal);
-      }
+      const value = yMax - (i / ticks) * (yMax - yMin);
       ctx.strokeStyle = "#444";
       ctx.beginPath();
       ctx.moveTo(plotLeft - 4, y);
@@ -2216,12 +2483,31 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
   }
 
   if (noiseValues) {
-    drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, plotBottom, midY, maxVal, minVal, options.noiseMode);
+    drawNoiseOverlay(
+      ctx,
+      noiseValues,
+      mode,
+      plotLeft,
+      plotRight,
+      plotTop,
+      plotBottom,
+      yMin,
+      yMax,
+      options.noiseMode
+    );
   }
 
-  entries.forEach((entry, idx) => {
+  if (entriesInView.length === 0) {
+    ctx.fillStyle = "#777";
+    ctx.font = "11px Avenir Next";
+    ctx.fillText("No signal in range", plotLeft + 8, plotTop + 16);
+    return;
+  }
+
+  const showFreqLabels = entriesInView.length <= 24;
+  entriesInView.forEach((entry, idx) => {
     const freq = entry[0];
-    const x = plotLeft + ((freq - minF) / (maxF - minF || 1)) * (plotRight - plotLeft);
+    const x = toX(freq);
     const comps = values[idx];
 
     if (mode === "both") {
@@ -2229,8 +2515,8 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
       if (options.kind === "optical") {
         drawLinewidthBand(ctx, entry[1], x, plotTop, plotBottom, minF, maxF, plotRight - plotLeft);
       }
-      drawStem(ctx, x, midY, real / maxVal, "#4fd1c5", plotTop, plotBottom);
-      drawStem(ctx, x + 3, midY, imag / maxVal, "#f6ad55", plotTop, plotBottom);
+      drawStem(ctx, x, baselineY, toY(real), "#4fd1c5", plotTop, plotBottom);
+      drawStem(ctx, x + 3, baselineY, toY(imag), "#f6ad55", plotTop, plotBottom);
     } else {
       const value = comps[0];
       const color =
@@ -2241,17 +2527,17 @@ function drawSpectrum(ctx, signal, mode, width, height, options = {}) {
           : mode === "intensityDb"
           ? "#b794f4"
           : "#4fd1c5";
-      const normalized =
-        mode === "intensityDb" ? (value - minVal) / (maxVal - minVal) : value / maxVal;
       if (options.kind === "optical") {
         drawLinewidthBand(ctx, entry[1], x, plotTop, plotBottom, minF, maxF, plotRight - plotLeft);
       }
-      drawStem(ctx, x, midY, normalized, color, plotTop, plotBottom);
+      drawStem(ctx, x, baselineY, toY(value), color, plotTop, plotBottom);
     }
 
-    ctx.fillStyle = "#666";
-    ctx.font = "9px Avenir Next";
-    ctx.fillText(freq.toFixed(1), x - 6, height - 6);
+    if (showFreqLabels) {
+      ctx.fillStyle = "#666";
+      ctx.font = "9px Avenir Next";
+      ctx.fillText(freq.toFixed(1), x - 6, height - 6);
+    }
   });
 }
 
@@ -2282,13 +2568,13 @@ function getYAxisLabel(mode) {
   }
 }
 
-function drawStem(ctx, x, midY, normValue, color, plotTop, plotBottom) {
+function drawStem(ctx, x, baselineY, valueY, color, plotTop, plotBottom) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
-  const magnitude = Math.max(Math.min(normValue, 1), -1);
-  const y = midY - magnitude * (midY - plotTop);
+  const y = clamp(valueY, plotTop, plotBottom);
+  const baseY = clamp(baselineY, plotTop, plotBottom);
   ctx.beginPath();
-  ctx.moveTo(x, midY);
+  ctx.moveTo(x, baseY);
   ctx.lineTo(x, y);
   ctx.stroke();
 
@@ -2392,14 +2678,23 @@ function drawTimeSeries(ctx, signal, width, height, options = {}) {
     return;
   }
 
+  const axisRange = options.axisRange || { auto: true };
+  const useManualRange = axisRange.auto === false;
+
   const freqs = entries.map((entry) => Math.abs(entry[0]));
   const maxFreq = Math.max(...freqs, 1);
   const period = maxFreq > 0 ? 1 / maxFreq : 1;
+  let tMin = useManualRange && Number.isFinite(axisRange.xMin) ? axisRange.xMin : 0;
+  let tMax = useManualRange && Number.isFinite(axisRange.xMax) ? axisRange.xMax : period;
+  if (!(tMax > tMin + TONE_EPS)) {
+    tMax = tMin + Math.max(period, 1);
+  }
+
   const samples = Math.max(120, Math.round(width));
   const values = [];
 
   for (let i = 0; i < samples; i++) {
-    const t = (i / (samples - 1)) * period;
+    const t = tMin + (i / (samples - 1)) * (tMax - tMin);
     let sum = 0;
     entries.forEach(([freq, amp]) => {
       const angle = 2 * Math.PI * freq * t;
@@ -2409,11 +2704,20 @@ function drawTimeSeries(ctx, signal, width, height, options = {}) {
   }
 
   const maxVal = Math.max(...values.map((v) => Math.abs(v)), 1e-6);
+  const autoYMin = -maxVal;
+  const autoYMax = maxVal;
+  let yMin = useManualRange && Number.isFinite(axisRange.yMin) ? axisRange.yMin : autoYMin;
+  let yMax = useManualRange && Number.isFinite(axisRange.yMax) ? axisRange.yMax : autoYMax;
+  if (!(yMax > yMin + TONE_EPS)) {
+    yMax = yMin + 1;
+  }
+
   const plotLeft = options.showAxes ? 32 : 12;
   const plotRight = width - 12;
   const plotTop = 12;
   const plotBottom = height - 20;
-  const midY = (plotTop + plotBottom) / 2;
+  const toY = (value) => plotBottom - ((value - yMin) / (yMax - yMin || 1)) * (plotBottom - plotTop);
+  const zeroY = toY(clamp(0, yMin, yMax));
 
   if (options.showGrid) {
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
@@ -2440,8 +2744,8 @@ function drawTimeSeries(ctx, signal, width, height, options = {}) {
     ctx.strokeStyle = "#333";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(plotLeft, midY);
-    ctx.lineTo(plotRight, midY);
+    ctx.moveTo(plotLeft, zeroY);
+    ctx.lineTo(plotRight, zeroY);
     ctx.stroke();
 
     ctx.beginPath();
@@ -2454,7 +2758,7 @@ function drawTimeSeries(ctx, signal, width, height, options = {}) {
     ctx.font = "9px Avenir Next";
     for (let i = 0; i <= ticks; i++) {
       const y = plotTop + (i / ticks) * (plotBottom - plotTop);
-      const value = maxVal - (i / ticks) * (2 * maxVal);
+      const value = yMax - (i / ticks) * (yMax - yMin);
       ctx.strokeStyle = "#444";
       ctx.beginPath();
       ctx.moveTo(plotLeft - 4, y);
@@ -2477,7 +2781,7 @@ function drawTimeSeries(ctx, signal, width, height, options = {}) {
   ctx.beginPath();
   values.forEach((value, idx) => {
     const x = plotLeft + (idx / (samples - 1)) * (plotRight - plotLeft);
-    const y = midY - (value / maxVal) * (midY - plotTop);
+    const y = toY(value);
     if (idx === 0) {
       ctx.moveTo(x, y);
     } else {
@@ -2508,12 +2812,10 @@ function computeNoiseValues(noise, mode) {
   };
 }
 
-function drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, plotBottom, midY, maxVal, minVal, noiseMode) {
-  const toY = (value) => {
-    const normalized =
-      mode === "intensityDb" ? (value - minVal) / (maxVal - minVal || 1) : value / (maxVal || 1);
-    return midY - normalized * (midY - plotTop);
-  };
+function drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, plotBottom, yMin, yMax, noiseMode) {
+  const toY = (value) =>
+    plotBottom - ((value - yMin) / (yMax - yMin || 1)) * (plotBottom - plotTop);
+  const clippedY = (value) => clamp(toY(value), plotTop, plotBottom);
 
   const colors = {
     rin: "rgba(79, 209, 197, 0.5)",
@@ -2531,10 +2833,10 @@ function drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, 
       cumulative += variance;
       const currentValue = noiseVarianceToModeValue(cumulative, mode);
       const previousValue = noiseVarianceToModeValue(cumulative - variance, mode);
-      const yTop = toY(currentValue);
-      const yBottom = toY(previousValue);
+      const yTop = clippedY(currentValue);
+      const yBottom = clippedY(previousValue);
       ctx.fillStyle = colors[key];
-      ctx.fillRect(plotLeft, yTop, plotRight - plotLeft, yBottom - yTop);
+      ctx.fillRect(plotLeft, Math.min(yTop, yBottom), plotRight - plotLeft, Math.abs(yBottom - yTop));
     });
     return;
   }
@@ -2543,7 +2845,7 @@ function drawNoiseOverlay(ctx, noiseValues, mode, plotLeft, plotRight, plotTop, 
   ctx.strokeStyle = "rgba(255,255,255,0.7)";
   ctx.lineWidth = 1.5;
   ctx.setLineDash([4, 4]);
-  const y = toY(noiseValues.total);
+  const y = clippedY(noiseValues.total);
   ctx.beginPath();
   ctx.moveTo(plotLeft, y);
   ctx.lineTo(plotRight, y);
@@ -2615,23 +2917,92 @@ function iPow(n) {
 }
 
 function besselJ(n, x) {
+  if (!Number.isFinite(x) || !Number.isFinite(n)) {
+    return 0;
+  }
+  const order = Math.trunc(n);
+  if (Math.abs(order - n) > 1e-9) return 0;
   if (x === 0) {
-    return n === 0 ? 1 : 0;
+    return order === 0 ? 1 : 0;
   }
-  if (n < 0) {
-    return (n % 2 === 0 ? 1 : -1) * besselJ(-n, x);
+  if (order < 0) {
+    const absOrder = -order;
+    return (absOrder % 2 === 0 ? 1 : -1) * besselJ(absOrder, x);
   }
-  if (n === 0) return besselJ0(x);
-  if (n === 1) return besselJ1(x);
 
-  let j0 = besselJ0(x);
-  let j1 = besselJ1(x);
-  for (let k = 1; k < n; k++) {
-    const j2 = (2 * k * j1) / x - j0;
-    j0 = j1;
-    j1 = j2;
+  const absX = Math.abs(x);
+  const xSign = x < 0 && order % 2 === 1 ? -1 : 1;
+  const quantized = Math.round(absX / BESSEL_CACHE_RESOLUTION);
+  const cacheKey = `${order}:${quantized}`;
+  const cached = besselCache.get(cacheKey);
+  if (cached !== undefined) {
+    return xSign * cached;
   }
-  return j1;
+
+  let value;
+  if (absX < 14) {
+    value = besselJSeries(order, absX);
+  } else {
+    value = besselJIntegral(order, absX);
+  }
+
+  if (!Number.isFinite(value)) {
+    value = 0;
+  }
+
+  if (besselCache.size >= BESSEL_CACHE_LIMIT) {
+    const oldest = besselCache.keys().next().value;
+    if (oldest !== undefined) {
+      besselCache.delete(oldest);
+    }
+  }
+  besselCache.set(cacheKey, value);
+  return xSign * value;
+}
+
+function besselJSeries(order, x) {
+  if (order === 0) return besselJ0(x);
+  if (order === 1) return besselJ1(x);
+  if (x === 0) return 0;
+
+  let term = 1;
+  for (let i = 1; i <= order; i++) {
+    term *= x / (2 * i);
+    if (!Number.isFinite(term)) {
+      return besselJIntegral(order, x);
+    }
+  }
+  let sum = term;
+  const x2Over4 = (x * x) / 4;
+  for (let k = 1; k < 140; k++) {
+    term *= -x2Over4 / (k * (k + order));
+    if (!Number.isFinite(term)) {
+      return besselJIntegral(order, x);
+    }
+    sum += term;
+    if (Math.abs(term) < 1e-14 * (Math.abs(sum) + 1)) {
+      break;
+    }
+  }
+  return sum;
+}
+
+function besselJIntegral(order, x) {
+  const n = Math.max(0, Math.round(order));
+  const absX = Math.abs(x);
+  let steps = Math.ceil((n + absX + 1) * 24);
+  steps = Math.max(240, Math.min(4000, steps));
+  if (steps % 2 === 1) {
+    steps += 1;
+  }
+  const h = Math.PI / steps;
+  const integrand = (t) => Math.cos(n * t - absX * Math.sin(t));
+  let sum = integrand(0) + integrand(Math.PI);
+  for (let i = 1; i < steps; i++) {
+    const coeff = i % 2 === 0 ? 2 : 4;
+    sum += coeff * integrand(i * h);
+  }
+  return (h * sum) / (3 * Math.PI);
 }
 
 function besselJ0(x) {
@@ -2640,6 +3011,9 @@ function besselJ0(x) {
   let term = 1;
   for (let k = 1; k < 20; k++) {
     term *= -x2 / (k * k);
+    if (!Number.isFinite(term)) {
+      break;
+    }
     sum += term;
   }
   return sum;
@@ -2651,6 +3025,9 @@ function besselJ1(x) {
   let term = x / 2;
   for (let k = 1; k < 20; k++) {
     term *= -x2 / (k * (k + 1));
+    if (!Number.isFinite(term)) {
+      break;
+    }
     sum += term;
   }
   return sum;
@@ -2822,14 +3199,71 @@ function applyWheelPan(deltaX, deltaY) {
   updatePlotsPosition();
 }
 
-function getContainerPoint(event) {
+function readEventClientPoint(event) {
+  if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+    return { x: event.clientX, y: event.clientY };
+  }
+  if (Number.isFinite(event.pageX) && Number.isFinite(event.pageY)) {
+    return { x: event.pageX - window.scrollX, y: event.pageY - window.scrollY };
+  }
+  if (Number.isFinite(event.x) && Number.isFinite(event.y)) {
+    return { x: event.x, y: event.y };
+  }
+  return null;
+}
+
+function getContainerPoint(event, fallbackToCenter = true) {
   const rect = canvasContainer.getBoundingClientRect();
-  const clientX = Number.isFinite(event.clientX) ? event.clientX : rect.left + rect.width / 2;
-  const clientY = Number.isFinite(event.clientY) ? event.clientY : rect.top + rect.height / 2;
+  const clientPoint = readEventClientPoint(event);
+  if (!clientPoint && !fallbackToCenter) {
+    return null;
+  }
+  const clientX = clientPoint ? clientPoint.x : rect.left + rect.width / 2;
+  const clientY = clientPoint ? clientPoint.y : rect.top + rect.height / 2;
   return {
     x: clientX - rect.left,
     y: clientY - rect.top,
   };
+}
+
+function isCanvasGestureEvent(event) {
+  const target = event.target;
+  if (target && target.nodeType === Node.ELEMENT_NODE && canvasContainer.contains(target)) {
+    return true;
+  }
+  const point = getContainerPoint(event, false);
+  if (!point) {
+    return false;
+  }
+  return (
+    point.x >= 0 &&
+    point.y >= 0 &&
+    point.x <= canvasContainer.clientWidth &&
+    point.y <= canvasContainer.clientHeight
+  );
+}
+
+function applyWheelPinch(event, anchor) {
+  const now = typeof event.timeStamp === "number" ? event.timeStamp : performance.now();
+  if (!wheelPinchState || now - wheelPinchState.lastTs > WHEEL_PINCH_GESTURE_GAP_MS) {
+    wheelPinchState = {
+      startZoom: zoom,
+      startPanX: panX,
+      startPanY: panY,
+      startMid: anchor,
+      cumulativeDeltaY: 0,
+      lastTs: now,
+    };
+  }
+
+  wheelPinchState.cumulativeDeltaY += event.deltaY;
+  const scale = Math.exp(-wheelPinchState.cumulativeDeltaY * WHEEL_PINCH_SENSITIVITY);
+  applyPinchAndPanFromStart(wheelPinchState, anchor, scale);
+  wheelPinchState.lastTs = now;
+}
+
+function resetWheelPinchState() {
+  wheelPinchState = null;
 }
 
 function applyPinchAndPanFromStart(state, currentMid, scale) {
@@ -2985,6 +3419,7 @@ function startSelection(event) {
 }
 
 function handleTouchPointerDown(event) {
+  resetWheelPinchState();
   touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   canvasContainer.setPointerCapture(event.pointerId);
 
@@ -3673,28 +4108,32 @@ canvasContainer.addEventListener(
   (event) => {
     event.preventDefault();
     const anchor = getContainerPoint(event);
+    const now = typeof event.timeStamp === "number" ? event.timeStamp : performance.now();
 
     // Trackpad pinch and browser zoom gestures report wheel+ctrl/meta.
     if (event.ctrlKey || event.metaKey) {
-      const factor = Math.exp(-event.deltaY * 0.0025);
-      const nextZoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
-      const sx = (anchor.x - panX) / zoom;
-      const sy = (anchor.y - panY) / zoom;
-      let nextPanX = anchor.x - sx * nextZoom;
-      const nextPanY = anchor.y - sy * nextZoom;
-      // Keep horizontal two-finger motion while pinching for drawing-app style navigation.
-      if (Math.abs(event.deltaX) > 0.01) {
-        nextPanX -= event.deltaX;
-      }
-      setView(nextZoom, nextPanX, nextPanY);
+      applyWheelPinch(event, anchor);
       return;
     }
 
     // Two-finger trackpad scroll pans the canvas.
     if (isLikelyTrackpadWheel(event)) {
       applyWheelPan(event.deltaX, event.deltaY);
+      if (wheelPinchState && now - wheelPinchState.lastTs <= WHEEL_PINCH_GESTURE_GAP_MS) {
+        // Keep one continuous pan+zoom gesture when browsers interleave pinch and scroll wheel frames.
+        wheelPinchState.startZoom = zoom;
+        wheelPinchState.startPanX = panX;
+        wheelPinchState.startPanY = panY;
+        wheelPinchState.startMid = anchor;
+        wheelPinchState.cumulativeDeltaY = 0;
+        wheelPinchState.lastTs = now;
+      } else {
+        resetWheelPinchState();
+      }
       return;
     }
+
+    resetWheelPinchState();
 
     // Traditional mouse wheel continues to zoom.
     const factor = event.deltaY < 0 ? 1.12 : 0.9;
@@ -3703,40 +4142,42 @@ canvasContainer.addEventListener(
   { passive: false }
 );
 
-canvasContainer.addEventListener(
-  "gesturestart",
-  (event) => {
-    event.preventDefault();
-    const startMid = getContainerPoint(event);
-    gestureState = {
-      startZoom: zoom,
-      startPanX: panX,
-      startPanY: panY,
-      startMid,
-    };
-  },
-  { passive: false }
-);
+function handleGestureStart(event) {
+  if (!isCanvasGestureEvent(event)) {
+    return;
+  }
+  event.preventDefault();
+  resetWheelPinchState();
+  const startMid = getContainerPoint(event);
+  gestureState = {
+    startZoom: zoom,
+    startPanX: panX,
+    startPanY: panY,
+    startMid,
+  };
+}
 
-canvasContainer.addEventListener(
-  "gesturechange",
-  (event) => {
-    event.preventDefault();
-    const scale = Number.isFinite(event.scale) ? event.scale : 1;
-    const currentMid = getContainerPoint(event);
-    applyPinchAndPanFromStart(gestureState, currentMid, scale);
-  },
-  { passive: false }
-);
+function handleGestureChange(event) {
+  if (!isCanvasGestureEvent(event)) {
+    return;
+  }
+  event.preventDefault();
+  const scale = Number.isFinite(event.scale) ? event.scale : 1;
+  const currentMid = getContainerPoint(event);
+  applyPinchAndPanFromStart(gestureState, currentMid, scale);
+}
 
-canvasContainer.addEventListener(
-  "gestureend",
-  (event) => {
-    event.preventDefault();
-    gestureState = null;
-  },
-  { passive: false }
-);
+function handleGestureEnd(event) {
+  if (!isCanvasGestureEvent(event)) {
+    return;
+  }
+  event.preventDefault();
+  gestureState = null;
+}
+
+window.addEventListener("gesturestart", handleGestureStart, { passive: false, capture: true });
+window.addEventListener("gesturechange", handleGestureChange, { passive: false, capture: true });
+window.addEventListener("gestureend", handleGestureEnd, { passive: false, capture: true });
 
 document.addEventListener("keydown", (event) => {
   const target = document.activeElement;

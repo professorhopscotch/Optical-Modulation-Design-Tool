@@ -1,0 +1,80 @@
+- generic [ref=e2]:
+  - complementary [ref=e3]:
+    - generic [ref=e4]: Blocks
+    - generic [ref=e5]:
+      - generic [ref=e6]: Optical Source
+      - generic [ref=e7]: Directional Coupler
+      - generic [ref=e8]: Optical Filter
+      - generic [ref=e9]: Optical Phase Shifter
+      - generic [ref=e10]: MZM
+      - generic [ref=e11]: Balanced MZM
+      - generic [ref=e12]: DPMZM
+      - generic [ref=e13]: Photodetector
+      - generic [ref=e14]: Balanced PD
+      - generic [ref=e15]: Coherent RX
+      - generic [ref=e16]: RF Source
+      - generic [ref=e17]: RF Splitter
+    - generic [ref=e18]: Drag blocks onto the canvas. Drag from port to port to connect. Click a port to toggle its spectrum.
+  - main [ref=e19]:
+    - generic [ref=e20]:
+      - generic [ref=e21]: Photonic Modulator Designer
+      - generic [ref=e22]:
+        - generic [ref=e23]:
+          - button "-" [ref=e24] [cursor=pointer]
+          - generic [ref=e25]: 100%
+          - button "+" [ref=e26] [cursor=pointer]
+          - button "Reset Zoom" [ref=e27] [cursor=pointer]
+          - button "Fit Diagram" [ref=e28] [cursor=pointer]
+        - 'button "Bias: π" [ref=e29] [cursor=pointer]'
+        - button "Save" [ref=e30] [cursor=pointer]
+        - button "Save As" [ref=e31] [cursor=pointer]
+        - button "Load" [ref=e32] [cursor=pointer]
+        - 'button "Noise: On" [ref=e33] [cursor=pointer]'
+        - button "Clear Connections" [ref=e34] [cursor=pointer]
+        - button "Reset Canvas" [ref=e35] [cursor=pointer]
+    - generic [ref=e37]:
+      - img [ref=e38]
+      - generic:
+        - generic [ref=e49]:
+          - generic [ref=e50]: Optical Source
+          - generic [ref=e51]:
+            - generic [ref=e52]: f=0
+            - generic [ref=e53]: A=1
+            - generic [ref=e54]: ϕ=0°
+            - generic [ref=e55]: RIN=-150 dB/Hz
+            - generic [ref=e56]: LW=0
+          - generic: Out
+        - generic [ref=e58]:
+          - generic [ref=e59]: Optical Phase Shifter
+          - generic [ref=e60]:
+            - generic [ref=e61]: bias=0π
+            - generic [ref=e62]: N=3
+          - generic: Opt In
+          - generic: Opt Out
+          - generic: RF In
+        - generic [ref=e66]:
+          - generic [ref=e67]: RF Source
+          - generic [ref=e68]:
+            - generic [ref=e69]: f=1
+            - generic [ref=e70]: A=1
+            - generic [ref=e71]: ϕ=0°
+          - generic: RF Out
+        - generic [ref=e73]:
+          - generic [ref=e74]: RF Splitter
+          - generic [ref=e75]:
+            - generic [ref=e76]: k=0.5
+            - generic [ref=e77]: Δϕ=90°
+          - generic: RF In
+          - generic: Out A
+          - generic: Out B
+        - generic [ref=e81]:
+          - generic [ref=e82]: MZM
+          - generic [ref=e83]:
+            - generic [ref=e84]: bias=0π
+            - generic [ref=e85]: N=3
+          - generic: Opt In
+          - generic: Opt Out
+          - generic: RF In
+  - complementary [ref=e89]:
+    - generic [ref=e90]: Properties
+    - generic [ref=e92]: Select a block to edit its parameters.

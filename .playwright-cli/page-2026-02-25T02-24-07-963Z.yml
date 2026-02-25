@@ -1,0 +1,715 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - heading "Optical Clockwork Studio" [level=1] [ref=e5]
+      - paragraph [ref=e6]: Visualize locked combs, derive RF outputs, and explore tuning resolution.
+    - generic [ref=e7]:
+      - button "Update Diagram" [ref=e8] [cursor=pointer]
+      - button "Show Graphs" [ref=e9] [cursor=pointer]
+      - button "Show Table" [ref=e10] [cursor=pointer]
+  - main [ref=e11]:
+    - generic [ref=e12]:
+      - generic [ref=e14]:
+        - generic [ref=e15]: Comb 1 lines
+        - generic [ref=e17]: Comb 2 lines
+        - generic [ref=e19]: Reference lasers
+        - generic [ref=e21]: Cavity resonances
+      - generic [ref=e24]:
+        - text: Spectrum zoom
+        - slider "Spectrum zoom" [ref=e25]: "1"
+    - complementary [ref=e26]:
+      - generic [ref=e27]:
+        - heading "Derived" [level=2] [ref=e28]
+        - generic [ref=e29]: "FSR: 5000.000 MHz | Length: 29979.246 um Q: 20000000.000 | Round-trip loss: 0.006058 Laser 1: 192.914 THz | Laser 2: 193.914 THz Laser span: 1.000 THz Comb1 rep: 50.000 GHz | Comb2 rep: 2.500 GHz (k=1)"
+      - group [ref=e30]:
+        - generic "Cavity" [ref=e31] [cursor=pointer]
+        - generic [ref=e32]:
+          - generic [ref=e33]:
+            - text: Material
+            - combobox "Material" [ref=e34]:
+              - option "InP"
+              - option "SiN" [selected]
+              - option "Si"
+          - generic [ref=e35]:
+            - text: FSR (MHz)
+            - textbox "FSR (MHz)" [ref=e36]: "5000"
+          - generic [ref=e37]:
+            - text: Length (um)
+            - textbox "Length (um)" [ref=e38]
+          - generic [ref=e39]:
+            - text: Q
+            - textbox "Q" [ref=e40]: "20000000"
+          - generic [ref=e41]:
+            - text: Round-trip loss
+            - textbox "Round-trip loss" [ref=e42]
+          - generic [ref=e43]:
+            - text: Center wavelength (nm)
+            - textbox "Center wavelength (nm)" [ref=e44]: "1550"
+      - group [ref=e45]:
+        - generic "Reference Lasers" [ref=e46] [cursor=pointer]
+      - group [ref=e47]:
+        - generic "Comb 1" [ref=e48] [cursor=pointer]
+      - group [ref=e49]:
+        - generic "Comb 2" [ref=e50] [cursor=pointer]
+      - group [ref=e51]:
+        - generic "Detector" [ref=e52] [cursor=pointer]
+      - group [ref=e53]:
+        - generic "Analysis" [ref=e54] [cursor=pointer]
+        - option "All (Comb1 + Comb2)" [selected]
+        - option "Comb 1"
+        - option "Comb 2"
+  - generic [ref=e55]:
+    - generic [ref=e56]:
+      - generic [ref=e57]:
+        - heading "Tuning Analysis" [level=2] [ref=e58]
+        - button "Recalculate Graph" [ref=e59] [cursor=pointer]
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - text: Start RF (GHz)
+          - textbox "Start RF (GHz)" [ref=e63]: "49"
+        - generic [ref=e64]:
+          - text: Stop RF (GHz)
+          - textbox "Stop RF (GHz)" [ref=e65]: "51"
+        - generic [ref=e66]:
+          - text: Points
+          - textbox "Points" [ref=e67]: "200"
+        - generic [ref=e68]:
+          - text: Delta T magnitude (C)
+          - textbox "Delta T magnitude (C)" [ref=e69]: "5"
+    - generic [ref=e70]:
+      - generic [ref=e71]:
+        - heading "Derived RF Pairs" [level=2] [ref=e72]
+        - generic [ref=e73]: 78 pairs
+      - table [ref=e75]:
+        - rowgroup [ref=e76]:
+          - row "Line Pair RF (GHz) ↑ L(f) dBc/Hz Jitter (fs) RF Power (dBm)" [ref=e77]:
+            - columnheader "Line Pair" [ref=e78] [cursor=pointer]
+            - columnheader "RF (GHz) ↑" [ref=e79] [cursor=pointer]
+            - columnheader "L(f) dBc/Hz" [ref=e80] [cursor=pointer]
+            - columnheader "Jitter (fs)" [ref=e81] [cursor=pointer]
+            - columnheader "RF Power (dBm)" [ref=e82] [cursor=pointer]
+        - rowgroup [ref=e83]:
+          - row "comb2[-20] - comb2[-19] 2.500000 -132.98 PSD 53.346 -45.92" [ref=e84]:
+            - cell "comb2[-20] - comb2[-19]" [ref=e85]
+            - cell "2.500000" [ref=e86]
+            - cell "-132.98 PSD" [ref=e87]:
+              - text: "-132.98"
+              - button "PSD" [ref=e88] [cursor=pointer]
+            - cell "53.346" [ref=e89]
+            - cell "-45.92" [ref=e90]
+          - row "comb2[-20] - comb2[-18] 5.000000 -126.96 PSD 53.346 -45.92" [ref=e91]:
+            - cell "comb2[-20] - comb2[-18]" [ref=e92]
+            - cell "5.000000" [ref=e93]
+            - cell "-126.96 PSD" [ref=e94]:
+              - text: "-126.96"
+              - button "PSD" [ref=e95] [cursor=pointer]
+            - cell "53.346" [ref=e96]
+            - cell "-45.92" [ref=e97]
+          - row "comb2[-20] - comb2[-17] 7.500000 -123.43 PSD 53.346 -45.92" [ref=e98]:
+            - cell "comb2[-20] - comb2[-17]" [ref=e99]
+            - cell "7.500000" [ref=e100]
+            - cell "-123.43 PSD" [ref=e101]:
+              - text: "-123.43"
+              - button "PSD" [ref=e102] [cursor=pointer]
+            - cell "53.346" [ref=e103]
+            - cell "-45.92" [ref=e104]
+          - row "comb2[-20] - comb2[-16] 10.000000 -120.94 PSD 53.346 -45.92" [ref=e105]:
+            - cell "comb2[-20] - comb2[-16]" [ref=e106]
+            - cell "10.000000" [ref=e107]
+            - cell "-120.94 PSD" [ref=e108]:
+              - text: "-120.94"
+              - button "PSD" [ref=e109] [cursor=pointer]
+            - cell "53.346" [ref=e110]
+            - cell "-45.92" [ref=e111]
+          - row "comb2[-20] - comb2[-15] 12.500000 -119.00 PSD 53.346 -45.92" [ref=e112]:
+            - cell "comb2[-20] - comb2[-15]" [ref=e113]
+            - cell "12.500000" [ref=e114]
+            - cell "-119.00 PSD" [ref=e115]:
+              - text: "-119.00"
+              - button "PSD" [ref=e116] [cursor=pointer]
+            - cell "53.346" [ref=e117]
+            - cell "-45.92" [ref=e118]
+          - row "comb2[-20] - comb2[-14] 15.000000 -117.41 PSD 53.346 -45.92" [ref=e119]:
+            - cell "comb2[-20] - comb2[-14]" [ref=e120]
+            - cell "15.000000" [ref=e121]
+            - cell "-117.41 PSD" [ref=e122]:
+              - text: "-117.41"
+              - button "PSD" [ref=e123] [cursor=pointer]
+            - cell "53.346" [ref=e124]
+            - cell "-45.92" [ref=e125]
+          - row "comb2[-20] - comb2[-13] 17.500000 -116.07 PSD 53.346 -45.92" [ref=e126]:
+            - cell "comb2[-20] - comb2[-13]" [ref=e127]
+            - cell "17.500000" [ref=e128]
+            - cell "-116.07 PSD" [ref=e129]:
+              - text: "-116.07"
+              - button "PSD" [ref=e130] [cursor=pointer]
+            - cell "53.346" [ref=e131]
+            - cell "-45.92" [ref=e132]
+          - row "comb2[-20] - comb2[-12] 20.000000 -114.91 PSD 53.346 -45.92" [ref=e133]:
+            - cell "comb2[-20] - comb2[-12]" [ref=e134]
+            - cell "20.000000" [ref=e135]
+            - cell "-114.91 PSD" [ref=e136]:
+              - text: "-114.91"
+              - button "PSD" [ref=e137] [cursor=pointer]
+            - cell "53.346" [ref=e138]
+            - cell "-45.92" [ref=e139]
+          - row "comb2[-20] - comb2[-11] 22.500000 -113.89 PSD 53.346 -45.92" [ref=e140]:
+            - cell "comb2[-20] - comb2[-11]" [ref=e141]
+            - cell "22.500000" [ref=e142]
+            - cell "-113.89 PSD" [ref=e143]:
+              - text: "-113.89"
+              - button "PSD" [ref=e144] [cursor=pointer]
+            - cell "53.346" [ref=e145]
+            - cell "-45.92" [ref=e146]
+          - row "comb2[-20] - comb2[-10] 25.000000 -112.98 PSD 53.346 -45.92" [ref=e147]:
+            - cell "comb2[-20] - comb2[-10]" [ref=e148]
+            - cell "25.000000" [ref=e149]
+            - cell "-112.98 PSD" [ref=e150]:
+              - text: "-112.98"
+              - button "PSD" [ref=e151] [cursor=pointer]
+            - cell "53.346" [ref=e152]
+            - cell "-45.92" [ref=e153]
+          - row "comb2[-20] - comb2[-9] 27.500000 -112.15 PSD 53.346 -45.92" [ref=e154]:
+            - cell "comb2[-20] - comb2[-9]" [ref=e155]
+            - cell "27.500000" [ref=e156]
+            - cell "-112.15 PSD" [ref=e157]:
+              - text: "-112.15"
+              - button "PSD" [ref=e158] [cursor=pointer]
+            - cell "53.346" [ref=e159]
+            - cell "-45.92" [ref=e160]
+          - row "comb2[-20] - comb2[-8] 30.000000 -111.39 PSD 53.346 -45.92" [ref=e161]:
+            - cell "comb2[-20] - comb2[-8]" [ref=e162]
+            - cell "30.000000" [ref=e163]
+            - cell "-111.39 PSD" [ref=e164]:
+              - text: "-111.39"
+              - button "PSD" [ref=e165] [cursor=pointer]
+            - cell "53.346" [ref=e166]
+            - cell "-45.92" [ref=e167]
+          - row "comb2[-20] - comb2[-7] 32.500000 -110.70 PSD 53.346 -45.92" [ref=e168]:
+            - cell "comb2[-20] - comb2[-7]" [ref=e169]
+            - cell "32.500000" [ref=e170]
+            - cell "-110.70 PSD" [ref=e171]:
+              - text: "-110.70"
+              - button "PSD" [ref=e172] [cursor=pointer]
+            - cell "53.346" [ref=e173]
+            - cell "-45.92" [ref=e174]
+          - row "comb2[-20] - comb2[-6] 35.000000 -110.05 PSD 53.346 -45.92" [ref=e175]:
+            - cell "comb2[-20] - comb2[-6]" [ref=e176]
+            - cell "35.000000" [ref=e177]
+            - cell "-110.05 PSD" [ref=e178]:
+              - text: "-110.05"
+              - button "PSD" [ref=e179] [cursor=pointer]
+            - cell "53.346" [ref=e180]
+            - cell "-45.92" [ref=e181]
+          - row "comb2[-20] - comb2[-5] 37.500000 -109.45 PSD 53.346 -45.92" [ref=e182]:
+            - cell "comb2[-20] - comb2[-5]" [ref=e183]
+            - cell "37.500000" [ref=e184]
+            - cell "-109.45 PSD" [ref=e185]:
+              - text: "-109.45"
+              - button "PSD" [ref=e186] [cursor=pointer]
+            - cell "53.346" [ref=e187]
+            - cell "-45.92" [ref=e188]
+          - row "comb2[-20] - comb2[-4] 40.000000 -108.89 PSD 53.346 -45.92" [ref=e189]:
+            - cell "comb2[-20] - comb2[-4]" [ref=e190]
+            - cell "40.000000" [ref=e191]
+            - cell "-108.89 PSD" [ref=e192]:
+              - text: "-108.89"
+              - button "PSD" [ref=e193] [cursor=pointer]
+            - cell "53.346" [ref=e194]
+            - cell "-45.92" [ref=e195]
+          - row "comb2[-20] - comb2[-3] 42.500000 -108.37 PSD 53.346 -45.92" [ref=e196]:
+            - cell "comb2[-20] - comb2[-3]" [ref=e197]
+            - cell "42.500000" [ref=e198]
+            - cell "-108.37 PSD" [ref=e199]:
+              - text: "-108.37"
+              - button "PSD" [ref=e200] [cursor=pointer]
+            - cell "53.346" [ref=e201]
+            - cell "-45.92" [ref=e202]
+          - row "comb2[-20] - comb2[-2] 45.000000 -107.87 PSD 53.346 -45.92" [ref=e203]:
+            - cell "comb2[-20] - comb2[-2]" [ref=e204]
+            - cell "45.000000" [ref=e205]
+            - cell "-107.87 PSD" [ref=e206]:
+              - text: "-107.87"
+              - button "PSD" [ref=e207] [cursor=pointer]
+            - cell "53.346" [ref=e208]
+            - cell "-45.92" [ref=e209]
+          - row "comb2[-20] - comb2[-1] 47.500000 -107.40 PSD 53.346 -45.92" [ref=e210]:
+            - cell "comb2[-20] - comb2[-1]" [ref=e211]
+            - cell "47.500000" [ref=e212]
+            - cell "-107.40 PSD" [ref=e213]:
+              - text: "-107.40"
+              - button "PSD" [ref=e214] [cursor=pointer]
+            - cell "53.346" [ref=e215]
+            - cell "-45.92" [ref=e216]
+          - row "comb1[-20] - comb1[-19] 50.000000 -106.96 PSD 6.769 -43.98" [ref=e217]:
+            - cell "comb1[-20] - comb1[-19]" [ref=e218]
+            - cell "50.000000" [ref=e219]
+            - cell "-106.96 PSD" [ref=e220]:
+              - text: "-106.96"
+              - button "PSD" [ref=e221] [cursor=pointer]
+            - cell "6.769" [ref=e222]
+            - cell "-43.98" [ref=e223]
+          - row "comb2[-20] - comb2[0] 50.000000 -106.96 PSD 53.346 -45.92" [ref=e224]:
+            - cell "comb2[-20] - comb2[0]" [ref=e225]
+            - cell "50.000000" [ref=e226]
+            - cell "-106.96 PSD" [ref=e227]:
+              - text: "-106.96"
+              - button "PSD" [ref=e228] [cursor=pointer]
+            - cell "53.346" [ref=e229]
+            - cell "-45.92" [ref=e230]
+          - row "comb2[-20] - comb2[1] 52.500000 -106.53 PSD 53.346 -45.92" [ref=e231]:
+            - cell "comb2[-20] - comb2[1]" [ref=e232]
+            - cell "52.500000" [ref=e233]
+            - cell "-106.53 PSD" [ref=e234]:
+              - text: "-106.53"
+              - button "PSD" [ref=e235] [cursor=pointer]
+            - cell "53.346" [ref=e236]
+            - cell "-45.92" [ref=e237]
+          - row "comb2[-20] - comb2[2] 55.000000 -106.13 PSD 53.346 -45.92" [ref=e238]:
+            - cell "comb2[-20] - comb2[2]" [ref=e239]
+            - cell "55.000000" [ref=e240]
+            - cell "-106.13 PSD" [ref=e241]:
+              - text: "-106.13"
+              - button "PSD" [ref=e242] [cursor=pointer]
+            - cell "53.346" [ref=e243]
+            - cell "-45.92" [ref=e244]
+          - row "comb2[-20] - comb2[3] 57.500000 -105.74 PSD 53.346 -45.92" [ref=e245]:
+            - cell "comb2[-20] - comb2[3]" [ref=e246]
+            - cell "57.500000" [ref=e247]
+            - cell "-105.74 PSD" [ref=e248]:
+              - text: "-105.74"
+              - button "PSD" [ref=e249] [cursor=pointer]
+            - cell "53.346" [ref=e250]
+            - cell "-45.92" [ref=e251]
+          - row "comb2[-20] - comb2[4] 60.000000 -105.37 PSD 53.346 -45.92" [ref=e252]:
+            - cell "comb2[-20] - comb2[4]" [ref=e253]
+            - cell "60.000000" [ref=e254]
+            - cell "-105.37 PSD" [ref=e255]:
+              - text: "-105.37"
+              - button "PSD" [ref=e256] [cursor=pointer]
+            - cell "53.346" [ref=e257]
+            - cell "-45.92" [ref=e258]
+          - row "comb2[-20] - comb2[5] 62.500000 -105.02 PSD 53.346 -45.92" [ref=e259]:
+            - cell "comb2[-20] - comb2[5]" [ref=e260]
+            - cell "62.500000" [ref=e261]
+            - cell "-105.02 PSD" [ref=e262]:
+              - text: "-105.02"
+              - button "PSD" [ref=e263] [cursor=pointer]
+            - cell "53.346" [ref=e264]
+            - cell "-45.92" [ref=e265]
+          - row "comb2[-20] - comb2[6] 65.000000 -104.68 PSD 53.346 -45.92" [ref=e266]:
+            - cell "comb2[-20] - comb2[6]" [ref=e267]
+            - cell "65.000000" [ref=e268]
+            - cell "-104.68 PSD" [ref=e269]:
+              - text: "-104.68"
+              - button "PSD" [ref=e270] [cursor=pointer]
+            - cell "53.346" [ref=e271]
+            - cell "-45.92" [ref=e272]
+          - row "comb2[-20] - comb2[7] 67.500000 -104.35 PSD 53.346 -45.92" [ref=e273]:
+            - cell "comb2[-20] - comb2[7]" [ref=e274]
+            - cell "67.500000" [ref=e275]
+            - cell "-104.35 PSD" [ref=e276]:
+              - text: "-104.35"
+              - button "PSD" [ref=e277] [cursor=pointer]
+            - cell "53.346" [ref=e278]
+            - cell "-45.92" [ref=e279]
+          - row "comb2[-20] - comb2[8] 70.000000 -104.03 PSD 53.346 -45.92" [ref=e280]:
+            - cell "comb2[-20] - comb2[8]" [ref=e281]
+            - cell "70.000000" [ref=e282]
+            - cell "-104.03 PSD" [ref=e283]:
+              - text: "-104.03"
+              - button "PSD" [ref=e284] [cursor=pointer]
+            - cell "53.346" [ref=e285]
+            - cell "-45.92" [ref=e286]
+          - row "comb2[-20] - comb2[9] 72.500000 -103.73 PSD 53.346 -45.92" [ref=e287]:
+            - cell "comb2[-20] - comb2[9]" [ref=e288]
+            - cell "72.500000" [ref=e289]
+            - cell "-103.73 PSD" [ref=e290]:
+              - text: "-103.73"
+              - button "PSD" [ref=e291] [cursor=pointer]
+            - cell "53.346" [ref=e292]
+            - cell "-45.92" [ref=e293]
+          - row "comb2[-20] - comb2[10] 75.000000 -103.43 PSD 53.346 -45.92" [ref=e294]:
+            - cell "comb2[-20] - comb2[10]" [ref=e295]
+            - cell "75.000000" [ref=e296]
+            - cell "-103.43 PSD" [ref=e297]:
+              - text: "-103.43"
+              - button "PSD" [ref=e298] [cursor=pointer]
+            - cell "53.346" [ref=e299]
+            - cell "-45.92" [ref=e300]
+          - row "comb2[-20] - comb2[11] 77.500000 -103.15 PSD 53.346 -45.92" [ref=e301]:
+            - cell "comb2[-20] - comb2[11]" [ref=e302]
+            - cell "77.500000" [ref=e303]
+            - cell "-103.15 PSD" [ref=e304]:
+              - text: "-103.15"
+              - button "PSD" [ref=e305] [cursor=pointer]
+            - cell "53.346" [ref=e306]
+            - cell "-45.92" [ref=e307]
+          - row "comb2[-20] - comb2[12] 80.000000 -102.87 PSD 53.346 -45.92" [ref=e308]:
+            - cell "comb2[-20] - comb2[12]" [ref=e309]
+            - cell "80.000000" [ref=e310]
+            - cell "-102.87 PSD" [ref=e311]:
+              - text: "-102.87"
+              - button "PSD" [ref=e312] [cursor=pointer]
+            - cell "53.346" [ref=e313]
+            - cell "-45.92" [ref=e314]
+          - row "comb2[-20] - comb2[13] 82.500000 -102.61 PSD 53.346 -45.92" [ref=e315]:
+            - cell "comb2[-20] - comb2[13]" [ref=e316]
+            - cell "82.500000" [ref=e317]
+            - cell "-102.61 PSD" [ref=e318]:
+              - text: "-102.61"
+              - button "PSD" [ref=e319] [cursor=pointer]
+            - cell "53.346" [ref=e320]
+            - cell "-45.92" [ref=e321]
+          - row "comb2[-20] - comb2[14] 85.000000 -102.35 PSD 53.346 -45.92" [ref=e322]:
+            - cell "comb2[-20] - comb2[14]" [ref=e323]
+            - cell "85.000000" [ref=e324]
+            - cell "-102.35 PSD" [ref=e325]:
+              - text: "-102.35"
+              - button "PSD" [ref=e326] [cursor=pointer]
+            - cell "53.346" [ref=e327]
+            - cell "-45.92" [ref=e328]
+          - row "comb2[-20] - comb2[15] 87.500000 -102.09 PSD 53.346 -45.92" [ref=e329]:
+            - cell "comb2[-20] - comb2[15]" [ref=e330]
+            - cell "87.500000" [ref=e331]
+            - cell "-102.09 PSD" [ref=e332]:
+              - text: "-102.09"
+              - button "PSD" [ref=e333] [cursor=pointer]
+            - cell "53.346" [ref=e334]
+            - cell "-45.92" [ref=e335]
+          - row "comb2[-20] - comb2[16] 90.000000 -101.85 PSD 53.346 -45.92" [ref=e336]:
+            - cell "comb2[-20] - comb2[16]" [ref=e337]
+            - cell "90.000000" [ref=e338]
+            - cell "-101.85 PSD" [ref=e339]:
+              - text: "-101.85"
+              - button "PSD" [ref=e340] [cursor=pointer]
+            - cell "53.346" [ref=e341]
+            - cell "-45.92" [ref=e342]
+          - row "comb2[-20] - comb2[17] 92.500000 -101.61 PSD 53.346 -45.92" [ref=e343]:
+            - cell "comb2[-20] - comb2[17]" [ref=e344]
+            - cell "92.500000" [ref=e345]
+            - cell "-101.61 PSD" [ref=e346]:
+              - text: "-101.61"
+              - button "PSD" [ref=e347] [cursor=pointer]
+            - cell "53.346" [ref=e348]
+            - cell "-45.92" [ref=e349]
+          - row "comb2[-20] - comb2[18] 95.000000 -101.38 PSD 53.346 -45.92" [ref=e350]:
+            - cell "comb2[-20] - comb2[18]" [ref=e351]
+            - cell "95.000000" [ref=e352]
+            - cell "-101.38 PSD" [ref=e353]:
+              - text: "-101.38"
+              - button "PSD" [ref=e354] [cursor=pointer]
+            - cell "53.346" [ref=e355]
+            - cell "-45.92" [ref=e356]
+          - row "comb2[-20] - comb2[19] 97.500000 -101.16 PSD 53.346 -45.92" [ref=e357]:
+            - cell "comb2[-20] - comb2[19]" [ref=e358]
+            - cell "97.500000" [ref=e359]
+            - cell "-101.16 PSD" [ref=e360]:
+              - text: "-101.16"
+              - button "PSD" [ref=e361] [cursor=pointer]
+            - cell "53.346" [ref=e362]
+            - cell "-45.92" [ref=e363]
+          - row "comb1[-20] - comb1[-18] 100.000000 -100.94 PSD 6.769 -43.98" [ref=e364]:
+            - cell "comb1[-20] - comb1[-18]" [ref=e365]
+            - cell "100.000000" [ref=e366]
+            - cell "-100.94 PSD" [ref=e367]:
+              - text: "-100.94"
+              - button "PSD" [ref=e368] [cursor=pointer]
+            - cell "6.769" [ref=e369]
+            - cell "-43.98" [ref=e370]
+          - row "comb1[-20] - comb1[-17] 150.000000 -97.41 PSD 6.769 -43.98" [ref=e371]:
+            - cell "comb1[-20] - comb1[-17]" [ref=e372]
+            - cell "150.000000" [ref=e373]
+            - cell "-97.41 PSD" [ref=e374]:
+              - text: "-97.41"
+              - button "PSD" [ref=e375] [cursor=pointer]
+            - cell "6.769" [ref=e376]
+            - cell "-43.98" [ref=e377]
+          - row "comb1[-20] - comb1[-16] 200.000000 -94.91 PSD 6.769 -43.98" [ref=e378]:
+            - cell "comb1[-20] - comb1[-16]" [ref=e379]
+            - cell "200.000000" [ref=e380]
+            - cell "-94.91 PSD" [ref=e381]:
+              - text: "-94.91"
+              - button "PSD" [ref=e382] [cursor=pointer]
+            - cell "6.769" [ref=e383]
+            - cell "-43.98" [ref=e384]
+          - row "comb1[-20] - comb1[-15] 250.000000 -92.98 PSD 6.769 -43.98" [ref=e385]:
+            - cell "comb1[-20] - comb1[-15]" [ref=e386]
+            - cell "250.000000" [ref=e387]
+            - cell "-92.98 PSD" [ref=e388]:
+              - text: "-92.98"
+              - button "PSD" [ref=e389] [cursor=pointer]
+            - cell "6.769" [ref=e390]
+            - cell "-43.98" [ref=e391]
+          - row "comb1[-20] - comb1[-14] 300.000000 -91.39 PSD 6.769 -43.98" [ref=e392]:
+            - cell "comb1[-20] - comb1[-14]" [ref=e393]
+            - cell "300.000000" [ref=e394]
+            - cell "-91.39 PSD" [ref=e395]:
+              - text: "-91.39"
+              - button "PSD" [ref=e396] [cursor=pointer]
+            - cell "6.769" [ref=e397]
+            - cell "-43.98" [ref=e398]
+          - row "comb1[-20] - comb1[-13] 350.000000 -90.05 PSD 6.769 -43.98" [ref=e399]:
+            - cell "comb1[-20] - comb1[-13]" [ref=e400]
+            - cell "350.000000" [ref=e401]
+            - cell "-90.05 PSD" [ref=e402]:
+              - text: "-90.05"
+              - button "PSD" [ref=e403] [cursor=pointer]
+            - cell "6.769" [ref=e404]
+            - cell "-43.98" [ref=e405]
+          - row "comb1[-20] - comb1[-12] 400.000000 -88.89 PSD 6.769 -43.98" [ref=e406]:
+            - cell "comb1[-20] - comb1[-12]" [ref=e407]
+            - cell "400.000000" [ref=e408]
+            - cell "-88.89 PSD" [ref=e409]:
+              - text: "-88.89"
+              - button "PSD" [ref=e410] [cursor=pointer]
+            - cell "6.769" [ref=e411]
+            - cell "-43.98" [ref=e412]
+          - row "comb1[-20] - comb1[-11] 450.000000 -87.87 PSD 6.769 -43.98" [ref=e413]:
+            - cell "comb1[-20] - comb1[-11]" [ref=e414]
+            - cell "450.000000" [ref=e415]
+            - cell "-87.87 PSD" [ref=e416]:
+              - text: "-87.87"
+              - button "PSD" [ref=e417] [cursor=pointer]
+            - cell "6.769" [ref=e418]
+            - cell "-43.98" [ref=e419]
+          - row "comb1[-20] - comb1[-10] 500.000000 -86.96 PSD 6.769 -43.98" [ref=e420]:
+            - cell "comb1[-20] - comb1[-10]" [ref=e421]
+            - cell "500.000000" [ref=e422]
+            - cell "-86.96 PSD" [ref=e423]:
+              - text: "-86.96"
+              - button "PSD" [ref=e424] [cursor=pointer]
+            - cell "6.769" [ref=e425]
+            - cell "-43.98" [ref=e426]
+          - row "comb1[-20] - comb1[-9] 550.000000 -86.13 PSD 6.769 -43.98" [ref=e427]:
+            - cell "comb1[-20] - comb1[-9]" [ref=e428]
+            - cell "550.000000" [ref=e429]
+            - cell "-86.13 PSD" [ref=e430]:
+              - text: "-86.13"
+              - button "PSD" [ref=e431] [cursor=pointer]
+            - cell "6.769" [ref=e432]
+            - cell "-43.98" [ref=e433]
+          - row "comb1[-20] - comb1[-8] 600.000000 -85.37 PSD 6.769 -43.98" [ref=e434]:
+            - cell "comb1[-20] - comb1[-8]" [ref=e435]
+            - cell "600.000000" [ref=e436]
+            - cell "-85.37 PSD" [ref=e437]:
+              - text: "-85.37"
+              - button "PSD" [ref=e438] [cursor=pointer]
+            - cell "6.769" [ref=e439]
+            - cell "-43.98" [ref=e440]
+          - row "comb1[-20] - comb1[-7] 650.000000 -84.68 PSD 6.769 -43.98" [ref=e441]:
+            - cell "comb1[-20] - comb1[-7]" [ref=e442]
+            - cell "650.000000" [ref=e443]
+            - cell "-84.68 PSD" [ref=e444]:
+              - text: "-84.68"
+              - button "PSD" [ref=e445] [cursor=pointer]
+            - cell "6.769" [ref=e446]
+            - cell "-43.98" [ref=e447]
+          - row "comb1[-20] - comb1[-6] 700.000000 -84.03 PSD 6.769 -43.98" [ref=e448]:
+            - cell "comb1[-20] - comb1[-6]" [ref=e449]
+            - cell "700.000000" [ref=e450]
+            - cell "-84.03 PSD" [ref=e451]:
+              - text: "-84.03"
+              - button "PSD" [ref=e452] [cursor=pointer]
+            - cell "6.769" [ref=e453]
+            - cell "-43.98" [ref=e454]
+          - row "comb1[-20] - comb1[-5] 750.000000 -83.43 PSD 6.769 -43.98" [ref=e455]:
+            - cell "comb1[-20] - comb1[-5]" [ref=e456]
+            - cell "750.000000" [ref=e457]
+            - cell "-83.43 PSD" [ref=e458]:
+              - text: "-83.43"
+              - button "PSD" [ref=e459] [cursor=pointer]
+            - cell "6.769" [ref=e460]
+            - cell "-43.98" [ref=e461]
+          - row "comb1[-20] - comb1[-4] 800.000000 -82.87 PSD 6.769 -43.98" [ref=e462]:
+            - cell "comb1[-20] - comb1[-4]" [ref=e463]
+            - cell "800.000000" [ref=e464]
+            - cell "-82.87 PSD" [ref=e465]:
+              - text: "-82.87"
+              - button "PSD" [ref=e466] [cursor=pointer]
+            - cell "6.769" [ref=e467]
+            - cell "-43.98" [ref=e468]
+          - row "comb1[-20] - comb1[-3] 850.000000 -82.35 PSD 6.769 -43.98" [ref=e469]:
+            - cell "comb1[-20] - comb1[-3]" [ref=e470]
+            - cell "850.000000" [ref=e471]
+            - cell "-82.35 PSD" [ref=e472]:
+              - text: "-82.35"
+              - button "PSD" [ref=e473] [cursor=pointer]
+            - cell "6.769" [ref=e474]
+            - cell "-43.98" [ref=e475]
+          - row "comb1[-20] - comb1[-2] 900.000000 -81.85 PSD 6.769 -43.98" [ref=e476]:
+            - cell "comb1[-20] - comb1[-2]" [ref=e477]
+            - cell "900.000000" [ref=e478]
+            - cell "-81.85 PSD" [ref=e479]:
+              - text: "-81.85"
+              - button "PSD" [ref=e480] [cursor=pointer]
+            - cell "6.769" [ref=e481]
+            - cell "-43.98" [ref=e482]
+          - row "comb1[-20] - comb1[-1] 950.000000 -81.38 PSD 6.769 -43.98" [ref=e483]:
+            - cell "comb1[-20] - comb1[-1]" [ref=e484]
+            - cell "950.000000" [ref=e485]
+            - cell "-81.38 PSD" [ref=e486]:
+              - text: "-81.38"
+              - button "PSD" [ref=e487] [cursor=pointer]
+            - cell "6.769" [ref=e488]
+            - cell "-43.98" [ref=e489]
+          - row "comb1[-20] - comb1[0] 1000.000000 -80.94 PSD 6.769 -43.98" [ref=e490]:
+            - cell "comb1[-20] - comb1[0]" [ref=e491]
+            - cell "1000.000000" [ref=e492]
+            - cell "-80.94 PSD" [ref=e493]:
+              - text: "-80.94"
+              - button "PSD" [ref=e494] [cursor=pointer]
+            - cell "6.769" [ref=e495]
+            - cell "-43.98" [ref=e496]
+          - row "comb1[-20] - comb1[1] 1050.000000 -80.51 PSD 6.769 -43.98" [ref=e497]:
+            - cell "comb1[-20] - comb1[1]" [ref=e498]
+            - cell "1050.000000" [ref=e499]
+            - cell "-80.51 PSD" [ref=e500]:
+              - text: "-80.51"
+              - button "PSD" [ref=e501] [cursor=pointer]
+            - cell "6.769" [ref=e502]
+            - cell "-43.98" [ref=e503]
+          - row "comb1[-20] - comb1[2] 1100.000000 -80.11 PSD 6.769 -43.98" [ref=e504]:
+            - cell "comb1[-20] - comb1[2]" [ref=e505]
+            - cell "1100.000000" [ref=e506]
+            - cell "-80.11 PSD" [ref=e507]:
+              - text: "-80.11"
+              - button "PSD" [ref=e508] [cursor=pointer]
+            - cell "6.769" [ref=e509]
+            - cell "-43.98" [ref=e510]
+          - row "comb1[-20] - comb1[3] 1150.000000 -79.72 PSD 6.769 -43.98" [ref=e511]:
+            - cell "comb1[-20] - comb1[3]" [ref=e512]
+            - cell "1150.000000" [ref=e513]
+            - cell "-79.72 PSD" [ref=e514]:
+              - text: "-79.72"
+              - button "PSD" [ref=e515] [cursor=pointer]
+            - cell "6.769" [ref=e516]
+            - cell "-43.98" [ref=e517]
+          - row "comb1[-20] - comb1[4] 1200.000000 -79.35 PSD 6.769 -43.98" [ref=e518]:
+            - cell "comb1[-20] - comb1[4]" [ref=e519]
+            - cell "1200.000000" [ref=e520]
+            - cell "-79.35 PSD" [ref=e521]:
+              - text: "-79.35"
+              - button "PSD" [ref=e522] [cursor=pointer]
+            - cell "6.769" [ref=e523]
+            - cell "-43.98" [ref=e524]
+          - row "comb1[-20] - comb1[5] 1250.000000 -79.00 PSD 6.769 -43.98" [ref=e525]:
+            - cell "comb1[-20] - comb1[5]" [ref=e526]
+            - cell "1250.000000" [ref=e527]
+            - cell "-79.00 PSD" [ref=e528]:
+              - text: "-79.00"
+              - button "PSD" [ref=e529] [cursor=pointer]
+            - cell "6.769" [ref=e530]
+            - cell "-43.98" [ref=e531]
+          - row "comb1[-20] - comb1[6] 1300.000000 -78.66 PSD 6.769 -43.98" [ref=e532]:
+            - cell "comb1[-20] - comb1[6]" [ref=e533]
+            - cell "1300.000000" [ref=e534]
+            - cell "-78.66 PSD" [ref=e535]:
+              - text: "-78.66"
+              - button "PSD" [ref=e536] [cursor=pointer]
+            - cell "6.769" [ref=e537]
+            - cell "-43.98" [ref=e538]
+          - row "comb1[-20] - comb1[7] 1350.000000 -78.33 PSD 6.769 -43.98" [ref=e539]:
+            - cell "comb1[-20] - comb1[7]" [ref=e540]
+            - cell "1350.000000" [ref=e541]
+            - cell "-78.33 PSD" [ref=e542]:
+              - text: "-78.33"
+              - button "PSD" [ref=e543] [cursor=pointer]
+            - cell "6.769" [ref=e544]
+            - cell "-43.98" [ref=e545]
+          - row "comb1[-20] - comb1[8] 1400.000000 -78.01 PSD 6.769 -43.98" [ref=e546]:
+            - cell "comb1[-20] - comb1[8]" [ref=e547]
+            - cell "1400.000000" [ref=e548]
+            - cell "-78.01 PSD" [ref=e549]:
+              - text: "-78.01"
+              - button "PSD" [ref=e550] [cursor=pointer]
+            - cell "6.769" [ref=e551]
+            - cell "-43.98" [ref=e552]
+          - row "comb1[-20] - comb1[9] 1450.000000 -77.71 PSD 6.769 -43.98" [ref=e553]:
+            - cell "comb1[-20] - comb1[9]" [ref=e554]
+            - cell "1450.000000" [ref=e555]
+            - cell "-77.71 PSD" [ref=e556]:
+              - text: "-77.71"
+              - button "PSD" [ref=e557] [cursor=pointer]
+            - cell "6.769" [ref=e558]
+            - cell "-43.98" [ref=e559]
+          - row "comb1[-20] - comb1[10] 1500.000000 -77.41 PSD 6.769 -43.98" [ref=e560]:
+            - cell "comb1[-20] - comb1[10]" [ref=e561]
+            - cell "1500.000000" [ref=e562]
+            - cell "-77.41 PSD" [ref=e563]:
+              - text: "-77.41"
+              - button "PSD" [ref=e564] [cursor=pointer]
+            - cell "6.769" [ref=e565]
+            - cell "-43.98" [ref=e566]
+          - row "comb1[-20] - comb1[11] 1550.000000 -77.13 PSD 6.769 -43.98" [ref=e567]:
+            - cell "comb1[-20] - comb1[11]" [ref=e568]
+            - cell "1550.000000" [ref=e569]
+            - cell "-77.13 PSD" [ref=e570]:
+              - text: "-77.13"
+              - button "PSD" [ref=e571] [cursor=pointer]
+            - cell "6.769" [ref=e572]
+            - cell "-43.98" [ref=e573]
+          - row "comb1[-20] - comb1[12] 1600.000000 -76.85 PSD 6.769 -43.98" [ref=e574]:
+            - cell "comb1[-20] - comb1[12]" [ref=e575]
+            - cell "1600.000000" [ref=e576]
+            - cell "-76.85 PSD" [ref=e577]:
+              - text: "-76.85"
+              - button "PSD" [ref=e578] [cursor=pointer]
+            - cell "6.769" [ref=e579]
+            - cell "-43.98" [ref=e580]
+          - row "comb1[-20] - comb1[13] 1650.000000 -76.59 PSD 6.769 -43.98" [ref=e581]:
+            - cell "comb1[-20] - comb1[13]" [ref=e582]
+            - cell "1650.000000" [ref=e583]
+            - cell "-76.59 PSD" [ref=e584]:
+              - text: "-76.59"
+              - button "PSD" [ref=e585] [cursor=pointer]
+            - cell "6.769" [ref=e586]
+            - cell "-43.98" [ref=e587]
+          - row "comb1[-20] - comb1[14] 1700.000000 -76.33 PSD 6.769 -43.98" [ref=e588]:
+            - cell "comb1[-20] - comb1[14]" [ref=e589]
+            - cell "1700.000000" [ref=e590]
+            - cell "-76.33 PSD" [ref=e591]:
+              - text: "-76.33"
+              - button "PSD" [ref=e592] [cursor=pointer]
+            - cell "6.769" [ref=e593]
+            - cell "-43.98" [ref=e594]
+          - row "comb1[-20] - comb1[15] 1750.000000 -76.07 PSD 6.769 -43.98" [ref=e595]:
+            - cell "comb1[-20] - comb1[15]" [ref=e596]
+            - cell "1750.000000" [ref=e597]
+            - cell "-76.07 PSD" [ref=e598]:
+              - text: "-76.07"
+              - button "PSD" [ref=e599] [cursor=pointer]
+            - cell "6.769" [ref=e600]
+            - cell "-43.98" [ref=e601]
+          - row "comb1[-20] - comb1[16] 1800.000000 -75.83 PSD 6.769 -43.98" [ref=e602]:
+            - cell "comb1[-20] - comb1[16]" [ref=e603]
+            - cell "1800.000000" [ref=e604]
+            - cell "-75.83 PSD" [ref=e605]:
+              - text: "-75.83"
+              - button "PSD" [ref=e606] [cursor=pointer]
+            - cell "6.769" [ref=e607]
+            - cell "-43.98" [ref=e608]
+          - row "comb1[-20] - comb1[17] 1850.000000 -75.59 PSD 6.769 -43.98" [ref=e609]:
+            - cell "comb1[-20] - comb1[17]" [ref=e610]
+            - cell "1850.000000" [ref=e611]
+            - cell "-75.59 PSD" [ref=e612]:
+              - text: "-75.59"
+              - button "PSD" [ref=e613] [cursor=pointer]
+            - cell "6.769" [ref=e614]
+            - cell "-43.98" [ref=e615]
+          - row "comb1[-20] - comb1[18] 1900.000000 -75.36 PSD 6.769 -43.98" [ref=e616]:
+            - cell "comb1[-20] - comb1[18]" [ref=e617]
+            - cell "1900.000000" [ref=e618]
+            - cell "-75.36 PSD" [ref=e619]:
+              - text: "-75.36"
+              - button "PSD" [ref=e620] [cursor=pointer]
+            - cell "6.769" [ref=e621]
+            - cell "-43.98" [ref=e622]
+          - row "comb1[-20] - comb1[19] 1950.000000 -75.13 PSD 6.769 -43.98" [ref=e623]:
+            - cell "comb1[-20] - comb1[19]" [ref=e624]
+            - cell "1950.000000" [ref=e625]
+            - cell "-75.13 PSD" [ref=e626]:
+              - text: "-75.13"
+              - button "PSD" [ref=e627] [cursor=pointer]
+            - cell "6.769" [ref=e628]
+            - cell "-43.98" [ref=e629]
