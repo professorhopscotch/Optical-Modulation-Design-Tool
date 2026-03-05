@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div id="proprietary-header">IMPOSSIBLE MACHINES PROPRIETARY — CONFIDENTIAL (NO PUBLIC LICENSE GRANTED)</div>
   <div id="app">
     <aside id="palette">
       <div class="panel-header">Blocks</div>
@@ -20,7 +21,10 @@
 
     <main id="workspace">
       <div id="toolbar">
-        <div class="title">Photonic Modulator Designer</div>
+        <div class="title">
+          <div>Photonic Modulator Designer</div>
+          <div class="title-sub">Impossible Machines Proprietary</div>
+        </div>
         <div class="toolbar-actions">
           <div class="zoom-controls">
             <button id="zoom-out" type="button">-</button>
@@ -34,6 +38,7 @@
           <button id="save-as-diagram" type="button">Save As</button>
           <button id="load-diagram" type="button">Load</button>
           <button id="noise-toggle" type="button">Noise: On</button>
+          <span class="proprietary-pill">IMP Proprietary</span>
           <span id="autosave-indicator" aria-live="polite"></span>
           <input id="load-input" type="file" accept="application/json" style="display:none" />
           <button id="clear-connections" type="button">Clear Connections</button>
@@ -41,6 +46,11 @@
         </div>
       </div>
       <div id="canvas-container">
+        <div id="canvas-watermark" aria-hidden="true">
+          <span class="wm wm-a">IMPOSSIBLE MACHINES PROPRIETARY</span>
+          <span class="wm wm-b">IMPOSSIBLE MACHINES PROPRIETARY</span>
+          <span class="wm wm-c">IMPOSSIBLE MACHINES PROPRIETARY</span>
+        </div>
         <div id="scene">
           <svg id="connections" aria-hidden="true"></svg>
           <div id="canvas"></div>

@@ -29,12 +29,27 @@ body {
   background: radial-gradient(circle at top, #fff5e7 0%, #f5f2eb 45%, #efe9dd 100%);
   height: 100vh;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#proprietary-header {
+  flex: 0 0 auto;
+  background: #231f1a;
+  color: #f4e8d1;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  text-align: center;
 }
 
 #app {
   display: grid;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr) minmax(240px, 320px);
-  height: 100vh;
+  height: 100%;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
@@ -101,7 +116,7 @@ body {
 #workspace {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
   min-width: 0;
   min-height: 0;
 }
@@ -125,6 +140,14 @@ body {
   letter-spacing: 0.4px;
 }
 
+#toolbar .title .title-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8c4a20;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
 .toolbar-actions {
   display: flex;
   flex-wrap: wrap;
@@ -132,6 +155,18 @@ body {
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
+}
+
+.proprietary-pill {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #8c4a20;
+  border: 1px solid rgba(140, 74, 32, 0.4);
+  background: rgba(140, 74, 32, 0.08);
+  border-radius: 999px;
+  padding: 4px 8px;
 }
 
 .zoom-controls {
@@ -190,12 +225,47 @@ button:hover {
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: var(--grid-size) var(--grid-size);
   pointer-events: none;
+  z-index: 0;
+}
+
+#canvas-watermark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+#canvas-watermark .wm {
+  position: absolute;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: rgba(90, 62, 46, 0.12);
+  transform: rotate(-24deg);
+  white-space: nowrap;
+}
+
+#canvas-watermark .wm-a {
+  top: 16%;
+  left: 10%;
+}
+
+#canvas-watermark .wm-b {
+  top: 45%;
+  left: 30%;
+}
+
+#canvas-watermark .wm-c {
+  top: 74%;
+  left: 2%;
 }
 
 #scene {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
+  z-index: 1;
 }
 
 #canvas {
@@ -387,6 +457,19 @@ body.dragging-node * {
   cursor: grab;
 }
 
+.plot-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.plot-proprietary-mark {
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: rgba(255, 190, 130, 0.75);
+}
+
 .plot-header .plot-actions {
   display: flex;
   align-items: center;
@@ -433,6 +516,36 @@ body.dragging-node * {
   flex-direction: column;
   gap: 6px;
   flex: 0 0 auto;
+}
+
+.plot-controls-toggle {
+  width: 100%;
+  background: #1c1c1c;
+  border: 1px solid #333;
+  color: #ddd;
+  font-size: 11px;
+  border-radius: 6px;
+  padding: 5px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plot-controls-toggle:hover {
+  border-color: #4fd1c5;
+}
+
+.plot-controls-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plot-controls-body[hidden] {
+  display: none;
+}
+
+.plot-controls.collapsed {
+  gap: 0;
 }
 
 .plot-controls select {

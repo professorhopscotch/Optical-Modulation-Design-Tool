@@ -61,6 +61,8 @@ const BOLTZMANN = 1.380649e-23;
 const BESSEL_CACHE_RESOLUTION = 1e-4;
 const BESSEL_CACHE_LIMIT = 8192;
 const besselCache = new Map();
+const PROPRIETARY_NOTICE =
+  "Impossible Machines Proprietary - Confidential. No license granted for external use, distribution, or modification.";
 
 const NODE_DEFS = {
   opticalSource: {
@@ -70,7 +72,24 @@ const NODE_DEFS = {
     ],
     defaults: {
       frequency: 0,
+      scaleMode: "amplitude",
       amplitude: 1,
+      opticalPower: 1,
+      phase: 0,
+      rinDb: DEFAULT_RIN_DB,
+      linewidth: DEFAULT_LINEWIDTH,
+    },
+  },
+  opticalCombSource: {
+    label: "Ideal Comb Source",
+    ports: [
+      { name: "optOut", label: "Out", kind: "optical", direction: "out", x: 100, y: 50 },
+    ],
+    defaults: {
+      centerFrequency: 0,
+      spacing: 1,
+      linePairs: 3,
+      amplitude: 0.3,
       phase: 0,
       rinDb: DEFAULT_RIN_DB,
       linewidth: DEFAULT_LINEWIDTH,
@@ -100,6 +119,16 @@ const NODE_DEFS = {
       stopAttenDb: 40,
       phaseShift: 0,
       groupDelay: 0,
+    },
+  },
+  opticalAttenuator: {
+    label: "Optical Attenuator",
+    ports: [
+      { name: "optIn", label: "Opt In", kind: "optical", direction: "in", x: 0, y: 50 },
+      { name: "optOut", label: "Opt Out", kind: "optical", direction: "out", x: 100, y: 50 },
+    ],
+    defaults: {
+      attenuationDb: 3,
     },
   },
   phaseShifter: {
@@ -179,6 +208,18 @@ const NODE_DEFS = {
       phaseShift: 90,
     },
   },
+  rfLowpassFilter: {
+    label: "Electrical LPF",
+    ports: [
+      { name: "rfIn", label: "RF In", kind: "rf", direction: "in", x: 0, y: 50 },
+      { name: "rfOut", label: "RF Out", kind: "rf", direction: "out", x: 100, y: 50 },
+    ],
+    defaults: {
+      cutoffFrequency: 2,
+      stopAttenDb: 60,
+      groupDelay: 0,
+    },
+  },
   photodetector: {
     label: "Photodetector",
     ports: [
@@ -250,7 +291,21 @@ const NODE_DEFS = {
 const PROPERTIES = {
   opticalSource: [
     { key: "frequency", label: "Optical Frequency", type: "number", step: "0.1", range: { min: -5, max: 5 } },
-    { key: "amplitude", label: "Amplitude", type: "number", step: "0.05", range: { min: 0, max: 2 } },
+    { key: "scaleMode", label: "Output Parameter", type: "select", options: [
+      { value: "amplitude", label: "Amplitude" },
+      { value: "power", label: "Power" },
+    ] },
+    { key: "amplitude", label: "Amplitude", type: "number", step: "0.05", range: { min: 0, max: 2 }, visibleWhen: { key: "scaleMode", value: "amplitude" } },
+    { key: "opticalPower", label: "Optical Power (arb)", type: "number", step: "0.01", range: { min: 0, max: 4 }, visibleWhen: { key: "scaleMode", value: "power" } },
+    { key: "phase", label: "Phase (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
+    { key: "rinDb", label: "RIN (dB/Hz)", type: "number", step: "1", range: { min: -180, max: -110 } },
+    { key: "linewidth", label: "Linewidth", type: "number", step: "0.05", range: { min: 0, max: 5 } },
+  ],
+  opticalCombSource: [
+    { key: "centerFrequency", label: "Center Frequency", type: "number", step: "0.1", range: { min: -10, max: 10 } },
+    { key: "spacing", label: "Line Spacing", type: "number", step: "0.1", range: { min: 0.1, max: 10 } },
+    { key: "linePairs", label: "Line Pairs (+/-N)", type: "number", step: "1", min: 0, slider: false },
+    { key: "amplitude", label: "Per-Line Amplitude", type: "number", step: "0.01", range: { min: 0, max: 2 } },
     { key: "phase", label: "Phase (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
     { key: "rinDb", label: "RIN (dB/Hz)", type: "number", step: "1", range: { min: -180, max: -110 } },
     { key: "linewidth", label: "Linewidth", type: "number", step: "0.05", range: { min: 0, max: 5 } },
@@ -265,11 +320,14 @@ const PROPERTIES = {
     { key: "phaseShift", label: "Phase Shift (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
     { key: "groupDelay", label: "Group Delay", type: "number", step: "0.05", range: { min: -5, max: 5 } },
   ],
+  opticalAttenuator: [
+    { key: "attenuationDb", label: "Attenuation (dB)", type: "number", step: "0.1", range: { min: 0, max: 120 } },
+  ],
   phaseShifter: [
     { key: "bias", labelPi: "Bias (π rad)", labelRad: "Bias (rad)", unit: "pi", type: "number", step: "0.05", range: { min: -2, max: 2 } },
     { key: "scaleMode", label: "RF Scaling", type: "select", options: [
       { value: "index", label: "Modulation Index" },
-      { value: "electrical", label: "Electrical Power" },
+      { value: "electrical", label: "Voltage + Vpi" },
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
@@ -284,7 +342,7 @@ const PROPERTIES = {
     { key: "bias", labelPi: "Bias (π rad)", labelRad: "Bias (rad)", unit: "pi", type: "number", step: "0.05", range: { min: -2, max: 2 } },
     { key: "scaleMode", label: "RF Scaling", type: "select", options: [
       { value: "index", label: "Modulation Index" },
-      { value: "electrical", label: "Electrical Power" },
+      { value: "electrical", label: "Voltage + Vpi" },
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
@@ -299,7 +357,7 @@ const PROPERTIES = {
     { key: "bias", labelPi: "Bias (π rad)", labelRad: "Bias (rad)", unit: "pi", type: "number", step: "0.05", range: { min: -2, max: 2 } },
     { key: "scaleMode", label: "RF Scaling", type: "select", options: [
       { value: "index", label: "Modulation Index" },
-      { value: "electrical", label: "Electrical Power" },
+      { value: "electrical", label: "Voltage + Vpi" },
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
@@ -324,6 +382,11 @@ const PROPERTIES = {
   rfSplitter: [
     { key: "splitRatio", label: "Split Ratio (Out A)", type: "number", step: "0.01", min: 0, max: 1, range: { min: 0, max: 1 } },
     { key: "phaseShift", label: "Phase Shift (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
+  ],
+  rfLowpassFilter: [
+    { key: "cutoffFrequency", label: "Cutoff Frequency", type: "number", step: "0.1", range: { min: 0, max: 20 } },
+    { key: "stopAttenDb", label: "Stop Atten (dB)", type: "number", step: "1", range: { min: 0, max: 120 } },
+    { key: "groupDelay", label: "Group Delay", type: "number", step: "0.05", range: { min: -5, max: 5 } },
   ],
   photodetector: [
     { key: "gain", label: "Gain", type: "number", step: "0.1", range: { min: 0, max: 5 } },
@@ -354,7 +417,7 @@ const PROPERTIES = {
     { key: "rfPhaseBias", label: "RF Phase Bias (deg)", type: "number", step: "1", range: { min: -180, max: 180 } },
     { key: "scaleMode", label: "RF Scaling", type: "select", options: [
       { value: "index", label: "Modulation Index" },
-      { value: "electrical", label: "Electrical Power" },
+      { value: "electrical", label: "Voltage + Vpi" },
     ] },
     { key: "impedance", label: "Impedance (Ohm)", type: "number", step: "1", visibleWhen: { key: "scaleMode", value: "electrical" } },
     { key: "vpi", label: "Vpi (V)", type: "number", step: "0.1", visibleWhen: { key: "scaleMode", value: "electrical" } },
@@ -369,8 +432,10 @@ const PROPERTIES = {
 
 const PALETTE_ORDER = [
   "opticalSource",
+  "opticalCombSource",
   "directionalCoupler",
   "opticalFilter",
+  "opticalAttenuator",
   "phaseShifter",
   "mzm",
   "balancedMzm",
@@ -380,6 +445,7 @@ const PALETTE_ORDER = [
   "coherentRx",
   "rfSource",
   "rfSplitter",
+  "rfLowpassFilter",
 ];
 
 function initPalette() {
@@ -694,12 +760,30 @@ function renderNodeBody(node) {
   const lines = [];
   switch (node.type) {
     case "opticalSource":
+      if (node.params.scaleMode === "power") {
+        lines.push(
+          `f=${node.params.frequency}`,
+          `P=${node.params.opticalPower}`,
+          `ϕ=${node.params.phase}°`,
+          `RIN=${node.params.rinDb} dB/Hz`,
+          `LW=${node.params.linewidth}`
+        );
+      } else {
+        lines.push(
+          `f=${node.params.frequency}`,
+          `A=${node.params.amplitude}`,
+          `ϕ=${node.params.phase}°`,
+          `RIN=${node.params.rinDb} dB/Hz`,
+          `LW=${node.params.linewidth}`
+        );
+      }
+      break;
+    case "opticalCombSource":
       lines.push(
-        `f=${node.params.frequency}`,
-        `A=${node.params.amplitude}`,
-        `ϕ=${node.params.phase}°`,
-        `RIN=${node.params.rinDb} dB/Hz`,
-        `LW=${node.params.linewidth}`
+        `f0=${node.params.centerFrequency}`,
+        `Δf=${node.params.spacing}`,
+        `N=${node.params.linePairs}`,
+        `A=${node.params.amplitude}`
       );
       break;
     case "directionalCoupler":
@@ -711,6 +795,9 @@ function renderNodeBody(node) {
         `BW=${node.params.bandwidth}`,
         `Attn=${node.params.stopAttenDb} dB`
       );
+      break;
+    case "opticalAttenuator":
+      lines.push(`Loss=${node.params.attenuationDb} dB`);
       break;
     case "phaseShifter":
       lines.push(
@@ -748,6 +835,9 @@ function renderNodeBody(node) {
       break;
     case "rfSplitter":
       lines.push(`k=${node.params.splitRatio}`, `Δϕ=${node.params.phaseShift}°`);
+      break;
+    case "rfLowpassFilter":
+      lines.push(`fc=${node.params.cutoffFrequency}`, `Attn=${node.params.stopAttenDb} dB`);
       break;
     case "photodetector":
       lines.push(`gain=${node.params.gain}`, `R=${node.params.responsivity} A/W`);
@@ -1085,7 +1175,10 @@ function togglePlot(portId) {
   const plotHeader = document.createElement("div");
   plotHeader.className = "plot-header";
   plotHeader.innerHTML = `
-    <span>${port.kind.toUpperCase()} Spectrum @ ${port.label}</span>
+    <div class="plot-title-wrap">
+      <span>${port.kind.toUpperCase()} Spectrum @ ${port.label}</span>
+      <span class="plot-proprietary-mark">Impossible Machines Proprietary</span>
+    </div>
     <div class="plot-actions">
       <button class="plot-expand" type="button" aria-label="Expand plot">Expand</button>
       <button class="plot-close" type="button" aria-label="Close plot">×</button>
@@ -1101,6 +1194,14 @@ function togglePlot(portId) {
 
   const controls = document.createElement("div");
   controls.className = "plot-controls";
+  const controlsToggle = document.createElement("button");
+  controlsToggle.type = "button";
+  controlsToggle.className = "plot-controls-toggle";
+  controls.appendChild(controlsToggle);
+
+  const controlsBody = document.createElement("div");
+  controlsBody.className = "plot-controls-body";
+
   const select = document.createElement("select");
   [
     { value: "real", label: "Real" },
@@ -1115,7 +1216,7 @@ function togglePlot(portId) {
     opt.textContent = option.label;
     select.appendChild(opt);
   });
-  controls.appendChild(select);
+  controlsBody.appendChild(select);
 
   const noiseSelect = document.createElement("select");
   [
@@ -1129,7 +1230,7 @@ function togglePlot(portId) {
     noiseSelect.appendChild(opt);
   });
   noiseSelect.disabled = port.kind !== "rf" || !noiseEnabled;
-  controls.appendChild(noiseSelect);
+  controlsBody.appendChild(noiseSelect);
 
   const toggles = document.createElement("div");
   toggles.className = "plot-toggles";
@@ -1150,7 +1251,7 @@ function togglePlot(portId) {
 
   toggles.appendChild(gridLabel);
   toggles.appendChild(axesLabel);
-  controls.appendChild(toggles);
+  controlsBody.appendChild(toggles);
 
   const scaleControls = document.createElement("div");
   scaleControls.className = "plot-scale-controls";
@@ -1196,7 +1297,8 @@ function togglePlot(portId) {
   rangeGrid.appendChild(yMinInput);
   rangeGrid.appendChild(yMaxInput);
   scaleControls.appendChild(rangeGrid);
-  controls.appendChild(scaleControls);
+  controlsBody.appendChild(scaleControls);
+  controls.appendChild(controlsBody);
 
   plotBody.appendChild(canvasEl);
   plotBody.appendChild(controls);
@@ -1221,6 +1323,10 @@ function togglePlot(portId) {
     expanded: false,
     portId,
     noiseSelect,
+    controls,
+    controlsToggle,
+    controlsBody,
+    settingsCollapsed: false,
     axisRange: {
       auto: true,
       xMin: null,
@@ -1271,6 +1377,17 @@ function togglePlot(portId) {
     recomputeAndRedraw();
   });
 
+  function setSettingsCollapsed(collapsed) {
+    plot.settingsCollapsed = collapsed;
+    plot.controls.classList.toggle("collapsed", collapsed);
+    plot.controlsBody.hidden = collapsed;
+    plot.controlsBody.style.display = collapsed ? "none" : "flex";
+    plot.controlsToggle.setAttribute("aria-expanded", String(!collapsed));
+    plot.controlsToggle.textContent = collapsed ? "Settings ▸" : "Settings ▾";
+    resizePlotCanvas(plot);
+    recomputeAndRedraw();
+  }
+
   function updateScaleInputsEnabled() {
     const disabled = plot.axisRange.auto;
     xMinInput.disabled = disabled;
@@ -1301,6 +1418,11 @@ function togglePlot(portId) {
     input.addEventListener("change", applyManualRanges);
   });
 
+  controlsToggle.addEventListener("click", () => {
+    setSettingsCollapsed(!plot.settingsCollapsed);
+  });
+
+  setSettingsCollapsed(false);
   updateScaleInputsEnabled();
 
 
@@ -1645,10 +1767,28 @@ function computeSignals() {
       switch (node.type) {
         case "opticalSource": {
           const outId = `${node.id}:optOut`;
-          const amp = node.params.amplitude;
+          let amp = node.params.amplitude;
+          if (node.params.scaleMode === "power") {
+            amp = Math.sqrt(Math.max(0, Number(node.params.opticalPower) || 0));
+          }
           const phase = degToRad(node.params.phase);
           const tone = createOpticalSourceTone(node, amp, phase);
           const signal = new Map([[node.params.frequency, tone]]);
+          newOptOut.set(outId, signal);
+          break;
+        }
+        case "opticalCombSource": {
+          const outId = `${node.id}:optOut`;
+          const centerFrequency = Number(node.params.centerFrequency) || 0;
+          const spacing = Math.max(1e-9, Number(node.params.spacing) || 0);
+          const linePairs = Math.max(0, Math.round(Number(node.params.linePairs) || 0));
+          const amp = Math.max(0, Number(node.params.amplitude) || 0);
+          const phase = degToRad(node.params.phase || 0);
+          const signal = new Map();
+          for (let n = -linePairs; n <= linePairs; n++) {
+            const freq = centerFrequency + n * spacing;
+            addTone(signal, freq, createOpticalSourceTone(node, amp, phase));
+          }
           newOptOut.set(outId, signal);
           break;
         }
@@ -1668,6 +1808,12 @@ function computeSignals() {
         case "opticalFilter": {
           const optInSignal = optIn.get(`${node.id}:optIn`);
           const output = applyOpticalFilter(optInSignal, node.params);
+          newOptOut.set(`${node.id}:optOut`, output);
+          break;
+        }
+        case "opticalAttenuator": {
+          const optInSignal = optIn.get(`${node.id}:optIn`);
+          const output = applyOpticalAttenuator(optInSignal, node.params);
           newOptOut.set(`${node.id}:optOut`, output);
           break;
         }
@@ -1751,6 +1897,12 @@ function computeSignals() {
             newRfOut.set(`${node.id}:rfOutA`, scaleSignal(input, ampA));
             newRfOut.set(`${node.id}:rfOutB`, scaleSignal(input, ampB, phaseShift));
           }
+          break;
+        }
+        case "rfLowpassFilter": {
+          const input = rfIn.get(`${node.id}:rfIn`);
+          const output = applyRfLowpassFilter(input, node.params);
+          newRfOut.set(`${node.id}:rfOut`, output);
           break;
         }
         case "photodetector": {
@@ -1915,6 +2067,31 @@ function applyOpticalFilter(signal, params) {
     const ampScale = inBand ? 1 : stopAmp;
     const phase = phaseShift + 2 * Math.PI * df * groupDelay;
     const factor = complexScale(complexExp(phase), ampScale);
+    result.set(freq, scaleTone(tone, factor));
+  });
+  return result;
+}
+
+function applyOpticalAttenuator(signal, params) {
+  if (!signal || signal.size === 0) return new Map();
+  const attenuationDb = Math.max(0, Number(params.attenuationDb) || 0);
+  const ampScale = Math.pow(10, -attenuationDb / 20);
+  return scaleSignal(signal, ampScale);
+}
+
+function applyRfLowpassFilter(signal, params) {
+  if (!signal || signal.size === 0) return new Map();
+  const cutoff = Math.max(0, Number(params.cutoffFrequency) || 0);
+  const stopAttenDb = Math.max(0, Number(params.stopAttenDb) || 0);
+  const stopAmp = Math.pow(10, -stopAttenDb / 20);
+  const groupDelay = Number(params.groupDelay) || 0;
+
+  const result = new Map();
+  signal.forEach((tone, freq) => {
+    const inBand = Math.abs(freq) <= cutoff + TONE_EPS;
+    const ampScale = inBand ? 1 : stopAmp;
+    const phaseShift = -2 * Math.PI * freq * groupDelay;
+    const factor = complexScale(complexExp(phaseShift), ampScale);
     result.set(freq, scaleTone(tone, factor));
   });
   return result;
@@ -3562,6 +3739,10 @@ function serializeDiagram() {
     version: 1,
     savedAt: new Date().toISOString(),
     savedBy: "manual",
+    proprietary: {
+      owner: "Impossible Machines",
+      notice: PROPRIETARY_NOTICE,
+    },
     thumbnail,
     view: {
       zoom,
@@ -3664,6 +3845,13 @@ function generateThumbnail() {
     ctx.fill();
     ctx.stroke();
   });
+
+  ctx.save();
+  ctx.fillStyle = "rgba(120,80,60,0.35)";
+  ctx.font = "bold 12px Avenir Next";
+  ctx.textAlign = "right";
+  ctx.fillText("IMPOSSIBLE MACHINES PROPRIETARY", width - 8, height - 8);
+  ctx.restore();
 
   return canvasEl.toDataURL("image/png");
 }
