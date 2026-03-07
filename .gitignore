@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# Playwright temp artifacts
+.playwright-cli/
+output/playwright/
+
+# Python cache
+__pycache__/
+*.pyc
